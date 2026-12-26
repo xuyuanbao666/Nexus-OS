@@ -2,7 +2,7 @@ import { preferences, setPreferences, relevantMemories } from './preferences'
 import { prepareQuiz } from './jobs'
 import { destination, readCount, type Reply } from '../domain/offline'
 import { models, online } from './models'
-import { labels } from '../domain/models'
+import { labels, serviceId, previousExchange, purposeOf } from '../domain/models'
 import { create } from 'zustand'
 import { api } from '../adapters'
 import { uid, errorText } from '../domain/files'
@@ -21,6 +21,8 @@ export interface Message {
   failed?: boolean
   context?: string[]
   mode?: string
+  service?: string
+  disclosure?: string
   memories?: string[]
 }
 export interface Conversation {
@@ -29,7 +31,7 @@ export interface Conversation {
   messages: Message[]
 }
 type History = { threads: Conversation[]; current: string }
-type Chat = History & { running?: AbortController; progress: string; stream: string }
+type Chat = History & { quoteId?: string; running?: AbortController; progress: string; stream: string }
 const blank = (): Conversation => ({ id: uid(), title: '新会话', messages: [] })
 export const useChat = create<Chat>(() => ({ threads: [], current: '', progress: '', stream: '' }))
 export const chat = useChat.getState
@@ -45,7 +47,7 @@ export async function initChat() {
 }
 export function newConversation(clear = false) {
   const next = blank()
-  setChat({ current: next.id, threads: clear ? [next] : [next, ...chat().threads] })
+  setChat({ quoteId: undefined, current: next.id, threads: clear ? [next] : [next, ...chat().threads] })
   patch({ input: '', contextualText: '' })
 }
 function append(id: string, m: Message) {
@@ -66,8 +68,15 @@ export async function send() {
   const q = input.trim(),
     { current } = chat()
   if (!q || chat().running || !current) return
+  const config = models()
+  const messages = chat().threads.find((c) => c.id === current)?.messages ?? []
+  const service = config.mode === 'offline' ? undefined : config[config.mode]
+  const previous =
+    service && chat().quoteId && messages.at(-1)?.id === chat().quoteId && purposeOf(q) === 'chat'
+      ? previousExchange(messages, service)
+      : undefined
   const ctrl = new AbortController()
-  setChat({ running: ctrl, progress: '正在识别任务…', stream: '' })
+  setChat({ quoteId: undefined, running: ctrl, progress: '正在识别任务…', stream: '' })
   const user: Message = {
     id: uid(),
     role: 'user',
@@ -111,8 +120,19 @@ export async function send() {
         result.proposal?.steps.some((o) => o.kind === 'create' && o.text.includes('自测：'))
       )
         reply.memories = applicable.map((m) => m.content)
-    } else
-      result = await online(q, selected, contextualText, ctrl.signal, (stream) => setChat({ stream }))
+    } else {
+      result = await online(
+        q,
+        selected,
+        contextualText,
+        ctrl.signal,
+        (stream) => setChat({ stream }),
+        undefined,
+        previous,
+      )
+      if (service && purposeOf(q) === 'chat') reply.service = serviceId(service)
+      reply.disclosure = result.disclosure
+    }
     ctrl.signal.throwIfAborted()
     reply.text = result.text
     reply.files = result.files

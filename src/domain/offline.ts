@@ -14,6 +14,7 @@ export type Context = {
 }
 export type Reply = {
   text: string
+  disclosure?: string
   proposal?: Proposal
   open?: string
   files?: string[]

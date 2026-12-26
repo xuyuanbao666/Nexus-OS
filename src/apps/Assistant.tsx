@@ -1,7 +1,7 @@
 import { useShallow } from 'zustand/react/shallow'
 import { remember, usePreferences, setPreferences, relevantMemories } from '../shell/preferences'
 import { BookmarkPlus, Brain } from 'lucide-react'
-import { labels } from '../domain/models'
+import { labels, previousExchange, purposeOf } from '../domain/models'
 import { useModels, configure } from '../shell/models'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -23,7 +23,7 @@ import {
 import { basename } from '../domain/files'
 import { demo } from '../domain/offline'
 import { statusLabels } from '../domain/protocol'
-import { patch, useDesk, openApp, attempt, openDoc, desk } from '../shell/store'
+import { patch, useDesk, openApp, attempt, openDoc } from '../shell/store'
 import { send, setChat, newConversation, useChat, type Message } from '../shell/chat'
 import { review, useTasks } from '../shell/taskStore'
 import { Aura } from '../ui/Artwork'
@@ -42,7 +42,10 @@ function Bubble({ message: m }: { message: Message }) {
     )
   return (
     <div className="bubble">
-      <small>{m.mode}</small>
+      <small>
+        {m.mode}
+        {m.disclosure && ' · ' + m.disclosure}
+      </small>
       {m.failed ? <p className="warning">{m.text}</p> : <SafeMarkdown value={m.text} />}
       {m.memories?.map((note) => (
         <small key={note}>
@@ -90,7 +93,8 @@ function Bubble({ message: m }: { message: Message }) {
   )
 }
 export function Assistant() {
-  const mode = useModels((s) => s.mode)
+  const cfg = useModels()
+  const mode = cfg.mode
   const { workspace, input, selected, contextualText } = useDesk(
     useShallow(({ workspace, input, selected, contextualText }) => ({
       workspace,
@@ -99,8 +103,14 @@ export function Assistant() {
       contextualText,
     })),
   )
-  const { threads, current, running, stream, progress } = useChat()
+  const { threads, current, running, stream, progress, quoteId } = useChat()
   const messages = threads.find((c) => c.id === current)?.messages
+  const previous =
+    mode !== 'offline' &&
+    messages?.length &&
+    !running &&
+    purposeOf(input) === 'chat' &&
+    previousExchange(messages, cfg[mode])
   const { memories, ignore } = usePreferences()
   const applied = relevantMemories(memories, workspace.id)
   const box = useRef<HTMLTextAreaElement>(null),
@@ -174,6 +184,16 @@ export function Assistant() {
         )}
       </div>
       <div className="composer">
+        {!!previous && (
+          <label className="check memory-toggle">
+            <input
+              type="checkbox"
+              checked={!!quoteId && quoteId === messages?.at(-1)?.id}
+              onChange={(e) => setChat({ quoteId: e.target.checked ? messages?.at(-1)?.id : undefined })}
+            />
+            本次引用上轮问答 · 发送前核对
+          </label>
+        )}
         {mode === 'offline' && !!applied.length && (
           <label className="check memory-toggle" title={applied.map((m) => m.content).join('、')}>
             <input
@@ -261,9 +281,9 @@ export function Assistant() {
               className={'thread ' + (c.id === current ? 'sel' : '')}
               disabled={!!running}
               onClick={() => {
-                setChat({ current: c.id })
+                setChat({ current: c.id, quoteId: undefined })
                 toggleHistory(false)
-                if (desk().input) patch({ input: '' })
+                if (c.id !== current) patch({ input: '', contextualText: '', selected: [] })
               }}
             >
               {c.title}

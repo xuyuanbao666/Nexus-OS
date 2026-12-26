@@ -74,7 +74,14 @@ pub enum Purpose {
 }
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
+pub struct Exchange {
+    pub question: String,
+    pub answer: String,
+}
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct Prompt {
+    pub previous: Option<Exchange>,
     pub question: String,
     pub purpose: Purpose,
     pub files: Vec<Excerpt>,
@@ -107,7 +114,24 @@ impl Prompt {
             content.len() <= 512 * 1024,
             "上下文超过 512 KiB，请减少文件数量"
         );
-        let mut body = json!({"model":model,"stream":true,"messages":[{"role":"system","content":instructions},{"role":"user","content":content}]});
+        let mut messages = vec![json!({"role":"system","content":instructions})];
+        if let Some(previous) = &self.previous {
+            ensure!(
+                matches!(self.purpose, Purpose::Chat)
+                    && !previous.question.trim().is_empty()
+                    && !previous.answer.trim().is_empty()
+                    && previous.question.len() + previous.answer.len() <= 8192,
+                "上轮问答无效或超过 8 KiB，请取消引用"
+            );
+            ensure!(
+                content.len() + previous.question.len() + previous.answer.len() <= 512 * 1024,
+                "上下文超过 512 KiB，请减少文件数量或取消引用"
+            );
+            messages.push(json!({"role":"user","content":previous.question}));
+            messages.push(json!({"role":"assistant","content":previous.answer}));
+        }
+        messages.push(json!({"role":"user","content":content}));
+        let mut body = json!({"model":model,"stream":true,"messages":messages});
         if matches!(self.purpose, Purpose::Plan) {
             if kind == Kind::Cloud {
                 body["response_format"] = json!({"type":"json_object"})

@@ -6,7 +6,42 @@ import type { Reply } from './offline'
 export const labels = { offline: '离线规则', local: '本地模型', cloud: '云端模型' }
 export type Mode = keyof typeof labels
 export type Service = { kind: 'local' | 'cloud'; endpoint: string; model: string; timeout: number }
+export type Exchange = { question: string; answer: string }
+export function serviceId(service: Service) {
+  return JSON.stringify([service.kind, service.endpoint, service.model])
+}
+export function purposeOf(question: string) {
+  return /归档|移动|移到|整理|索引|移入/.test(question) ? 'plan' : 'chat'
+}
+type Entry = {
+  role: string
+  text: string
+  service?: string
+  failed?: boolean
+  taskId?: string
+  context?: string[]
+}
+// Never serialize an entire transcript. Only the immediately preceding plain
+// exchange with this exact service is eligible for a one-time opt-in.
+export function previousExchange(messages: Entry[], service: Service): Exchange | undefined {
+  const q = messages.at(-2),
+    a = messages.at(-1)
+  if (
+    q?.role !== 'user' ||
+    a?.role !== 'assistant' ||
+    a.service !== serviceId(service) ||
+    q.context?.length ||
+    a.taskId ||
+    a.failed ||
+    !a.text ||
+    !q.text ||
+    byteLength(q.text) + byteLength(a.text) > 8192
+  )
+    return
+  return { question: q.text, answer: a.text }
+}
 export type Prompt = {
+  previous?: Exchange
   purpose: 'chat' | 'plan' | 'code'
   question: string
   files: { path: string; text?: string }[]

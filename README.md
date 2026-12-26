@@ -83,9 +83,9 @@ sudo apt install build-essential curl pkg-config file libssl-dev libdbus-1-dev \
 | 本地 Ollama | 先自行启动并准备模型，填写如 `http://127.0.0.1:11434` 的回环地址。使用 `GET /api/tags` 和 `POST /api/chat`，按行读取 NDJSON |
 | OpenAI 兼容服务 | 填写包含版本的 HTTPS 根地址，例如 `https://api.openai.com/v1`。使用 `GET /models`、`POST /chat/completions`，读取 SSE。结构化计划需要服务支持 JSON 对象输出 |
 
-接口参考 [Ollama API](https://github.com/ollama/ollama/blob/main/docs/api.md)、[OpenAI 兼容聊天接口](https://github.com/openai/openai-python/blob/main/src/openai/resources/chat/completions/completions.py) 和 [模型列表](https://github.com/openai/openai-python/blob/main/src/openai/resources/models.py)。仓库用本地测试服务器验证协议。真实模型需用户按需配置。
+接口参考 [Ollama API](https://github.com/ollama/ollama/blob/main/docs/api.md)、[OpenAI 兼容聊天接口](https://github.com/openai/openai-python/blob/main/src/openai/resources/chat/completions/completions.py) 和 [模型列表](https://github.com/openai/openai-python/blob/main/src/openai/resources/models.py)。仓库用本地测试服务器验证协议。真实模型需用户按需配置。在隔离演示环境中可运行 `python3 tests/fixtures/ollama.py`，把桌面端 Ollama 地址设为 `http://127.0.0.1:11435`，测试连接并应用 `nexus-protocol-fixture`。该服务只用于协议验证，可测试流式问答、指定带书名号样式引号「」的归档路径及字数程序返回。
 
-- 服务只在用户发起连接测试或请求时访问。选择文件后，每次均可选仅提问、提供名称与相对路径，或提供正文或选区。若使用模型规划移动，须允许提供所选路径。文件发送与写入分别确认。不会自动切换到云端。
+- 服务只在用户发起连接测试或请求时访问。选择文件后，每次均可选仅提问、提供名称与相对路径，或提供正文或选区。若使用模型规划移动，须允许提供所选路径。文件发送与写入分别确认。不会自动切换到云端。普通问答可手动选择「本次引用上轮问答」，仅限同一会话、服务和模型最近一轮不带附件的短问答，最多 8 KiB。发送前再次展示引用全文，「仅发送问题」同时排除上轮问答和所选文件。
 - 密钥只在桌面设置的专用输入框填写。默认在当前进程内保留，可选系统凭据库，无法保存时回退到进程内存。不要把密钥放入地址、问题、配置或工作区。
 - 桌面示例位于应用数据目录 `studio.nexus.desktop` 内。外部工作区须在设置中显式授权，撤回授权会清除该工作区的本地记录并保留原目录。先保存或放弃当前工作区的未保存文档，再撤回。浏览器数据按站点隔离，清理站点存储会删除沙盒。桌面和浏览器只在首次初始化时写入样例。
 - 会话、草稿和操作记录在本地持久化，可能包含你输入或生成的内容。请仅授权可信且必要的工作目录，重要文件另做备份。

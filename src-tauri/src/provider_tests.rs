@@ -63,6 +63,7 @@ fn provider(kind: Kind, endpoint: String) -> Provider {
 }
 fn question() -> Prompt {
     Prompt {
+        previous: None,
         question: "你好".into(),
         purpose: Purpose::Chat,
         files: vec![],
@@ -115,6 +116,7 @@ async fn t09_model_lists_and_explicit_metadata() -> Result<()> {
     )
     .await;
     let prompt = Prompt {
+        previous: None,
         purpose: Purpose::Plan,
         question: "归档".into(),
         files: vec![Excerpt {
@@ -193,4 +195,75 @@ fn t09_credential_and_address_rules() {
     assert!(s.validate().is_err());
     s.endpoint = "http://localhost:11434".into();
     assert!(Provider::new(s, None).is_ok());
+}
+
+#[tokio::test]
+async fn t09_cloud_sse_errors_never_become_answers() {
+    for (status, data, delay, expected) in [
+        (200, "data: not-json\n", 0, "JSON"),
+        (200, "data: {}\n", 0, "choices"),
+        (
+            200,
+            "data: {\"choices\":[{\"delta\":{\"content\":\"截断\"}}]}\n",
+            0,
+            "中断",
+        ),
+        (200, "data: [DONE]\n\n", 0, "正文"),
+        (200, "", 1300, "超时"),
+        (403, "", 0, "凭据"),
+        (429, "", 0, "限流"),
+        (503, "", 0, "不可用"),
+    ] {
+        let (url, _) = server(status, data, delay).await;
+        let err = provider(Kind::Cloud, url)
+            .stream(question(), CancellationToken::new(), |_| Ok(()))
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains(expected), "{err}");
+    }
+}
+
+#[tokio::test]
+async fn t09_explicit_single_round_context_has_fixed_roles_and_size() -> Result<()> {
+    let mut prompt = question();
+    assert_eq!(
+        prompt.body("test", Kind::Cloud)?["messages"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    prompt.previous = Some(Exchange {
+        question: "什么是 DNS".into(),
+        answer: "域名系统".into(),
+    });
+    let (url, request) = server(200, "{\"done\":true,\"message\":{\"content\":\"OK\"}}\n", 0).await;
+    provider(Kind::Local, url)
+        .stream(prompt, CancellationToken::new(), |_| Ok(()))
+        .await?;
+    let data = request.await?;
+    let body: Value = serde_json::from_str(data.split_once("\r\n\r\n").unwrap().1)?;
+    let messages = body["messages"].as_array().unwrap();
+    assert_eq!(messages.len(), 4);
+    assert_eq!(messages[1], json!({"role":"user","content":"什么是 DNS"}));
+    assert_eq!(
+        messages[2],
+        json!({"role":"assistant","content":"域名系统"})
+    );
+    assert_eq!(messages[3]["content"], "你好");
+
+    let mut invalid = question();
+    invalid.previous = Some(Exchange {
+        question: "q".into(),
+        answer: "a".repeat(8192),
+    });
+    assert!(invalid.body("test", Kind::Cloud).is_err());
+    invalid.purpose = Purpose::Plan;
+    invalid.previous = Some(Exchange {
+        question: "q".into(),
+        answer: "a".into(),
+    });
+    assert!(invalid.body("test", Kind::Local).is_err());
+    Ok(())
 }

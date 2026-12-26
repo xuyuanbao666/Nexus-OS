@@ -1,6 +1,16 @@
 import { create } from 'zustand'
 import { api, host } from '../adapters'
-import { type Service, type Mode, type Prompt, disclose, interpret, labels } from '../domain/models'
+import {
+  type Service,
+  type Mode,
+  type Prompt,
+  type Exchange,
+  type Disclosure,
+  disclose,
+  interpret,
+  labels,
+  purposeOf,
+} from '../domain/models'
 import { type Reply } from '../domain/offline'
 import { maxBytes, promptUser, notify } from './store'
 
@@ -51,6 +61,7 @@ export async function online(
   signal: AbortSignal,
   onData: (chunk: string) => void,
   purpose?: Prompt['purpose'],
+  previous?: Exchange,
 ): Promise<Reply> {
   const cfg = models(),
     mode = cfg.mode
@@ -58,14 +69,30 @@ export async function online(
   const service = cfg[mode]
   checkService(service)
   if (!service.model) throw Error('请在设置中选择模型')
-  const kind = purpose ?? (/归档|移动|移到|整理|索引|移入/.test(q) ? 'plan' : 'chat')
-  let access: 'none' | 'text' | 'names' = 'none'
-  if (paths.length) {
-    const choices = [
-      '仅发送问题',
-      '问题与文件名、相对路径',
-      selection ? '问题、路径与选区文本' : '问题、路径与所选文件正文',
+  const kind = purpose ?? purposeOf(q)
+  let access: Disclosure = 'none'
+  let exchange: Exchange | undefined
+  let disclosure = '仅发送问题'
+  if (paths.length || previous) {
+    const options: { label: string; access: Disclosure; previous?: Exchange }[] = [
+      { label: '仅发送问题', access: 'none' },
     ]
+    if (paths.length) {
+      options.push(
+        { label: '问题与文件名、相对路径', access: 'names' },
+        { label: selection ? '问题、路径与选区文本' : '问题、路径与所选文件正文', access: 'text' },
+      )
+    }
+    const offset = options.length
+    if (previous && kind === 'chat') {
+      for (const option of options.slice())
+        options.push({
+          ...option,
+          label: (option.access === 'none' ? '问题' : option.label) + '与上轮问答',
+          previous,
+        })
+    }
+    const choices = options.map((o) => o.label)
     const chosen = await promptUser({
       title: '允许发送哪些资料？',
       description:
@@ -74,33 +101,46 @@ export async function online(
         service.endpoint +
         ' · ' +
         service.model +
-        '\n本次涉及 ' +
-        paths.length +
-        ' 个项目：\n' +
-        paths.join('\n') +
+        (paths.length ? '\n本次涉及 ' + paths.length + ' 个项目：\n' + paths.join('\n') : '') +
+        (previous ? '\n上轮问题 · ' + previous.question + '\n上轮回答 · ' + previous.answer : '') +
         '\n仅适用于此次请求。发送许可不会确认文件改动。',
       field: '发送范围',
       choices,
-      initial: choices[cfg.defaultDisclosure ? 1 : 0],
+      initial:
+        choices[
+          (previous && kind === 'chat' ? offset : 0) + (cfg.defaultDisclosure && paths.length ? 1 : 0)
+        ],
       confirm: '同意并发送',
     })
     if (!chosen) throw Error('已取消发送，未连接模型')
-    access = chosen === choices[2] ? 'text' : chosen === choices[1] ? 'names' : 'none'
+    const option = options.find((o) => o.label === chosen)
+    if (!option) throw Error('发送范围失效，请重新确认')
+    access = option.access
+    exchange = option.previous
+    disclosure = option.label
   }
   const files = await disclose(api, paths, selection, access, maxBytes())
   signal.throwIfAborted()
   let text = ''
-  await host.stream(service, cfg.remember, { purpose: kind, question: q, files }, signal, (chunk) => {
-    text += chunk
-    if (kind !== 'plan') onData(text)
-  })
+  await host.stream(
+    service,
+    cfg.remember,
+    { purpose: kind, question: q, files, previous: exchange },
+    signal,
+    (chunk) => {
+      text += chunk
+      if (kind !== 'plan') onData(text)
+    },
+  )
   signal.throwIfAborted()
-  return kind === 'plan'
-    ? interpret(
-        api,
-        text,
-        files.map((f) => f.path),
-        maxBytes(),
-      )
-    : { text }
+  const response =
+    kind === 'plan'
+      ? await interpret(
+          api,
+          text,
+          files.map((f) => f.path),
+          maxBytes(),
+        )
+      : { text }
+  return { ...response, disclosure }
 }
