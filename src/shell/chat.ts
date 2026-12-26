@@ -1,6 +1,6 @@
 import { preferences, setPreferences, relevantMemories } from './preferences'
 import { prepareQuiz } from './jobs'
-import { destination, type Reply } from '../domain/offline'
+import { destination, readCount, type Reply } from '../domain/offline'
 import { models, online } from './models'
 import { labels } from '../domain/models'
 import { create } from 'zustand'
@@ -90,7 +90,7 @@ export async function send() {
     setPreferences({ ignore: false })
     let result: Reply
     if (/自测题|练习题|测验题/.test(q) && !/索引/.test(q)) {
-      const count = Number(q.match(/(\d+)\s*道/)?.[1] ?? 5)
+      const count = readCount(q.match(/(\d+|[零一二两三四五六七八九十]+)\s*道/)?.[1] ?? '5')
       reply.mode = '离线规则 · 四角色协作'
       const dest = destination(q) ?? folder
       result = await prepareQuiz(

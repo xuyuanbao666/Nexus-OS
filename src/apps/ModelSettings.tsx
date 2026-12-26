@@ -51,12 +51,15 @@ function Connection({ kind }: { kind: 'local' | 'cloud' }) {
       <label className="field">
         {kind === 'cloud' ? 'OpenAI 兼容服务根地址（包含版本）' : 'Ollama 服务根地址'}
         <input
-          type="url"
+          type="text"
+          autoCapitalize="off"
+          spellCheck={false}
           placeholder={kind === 'local' ? 'http://127.0.0.1:11434' : 'https://api.openai.com/v1'}
           autoComplete="off"
           value={service.endpoint}
+          onBlur={() => set({ ...service, endpoint: service.endpoint.trim() })}
           onChange={(e) => {
-            set({ ...service, endpoint: e.target.value.trim() })
+            set({ ...service, endpoint: e.target.value })
             setList([])
             status('')
           }}

@@ -21,6 +21,7 @@ export async function disclose(
 ) {
   const files: Prompt['files'] = []
   if (access === 'none') return files
+  if (selection && paths.length !== 1) throw Error('笔记选区已过期，请重新引用')
   if (paths.length > 50) throw Error('最多提供 50 份文件')
   let size = 0
   for (const path of paths) {

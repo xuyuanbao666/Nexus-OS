@@ -1,8 +1,10 @@
 import { create } from 'zustand'
 import { api } from '../adapters'
-import { basename, errorText, parent } from '../domain/files'
+import { WorkspaceError } from '../domain/errors'
+import { reviseIndex, noteDestination } from '../domain/notes'
+import { basename, errorText, parent, join, validPath } from '../domain/files'
 import { type Proposal, type Task, type Command, ticket, type Operation } from '../domain/protocol'
-import { desk, navigate, notify, openDoc, patch, openApp } from './store'
+import { desk, navigate, notify, openDoc, patch, openApp, maxBytes, promptUser } from './store'
 interface State {
   tasks: Task[]
   reviewId?: string
@@ -23,9 +25,47 @@ export function review(t: Task) {
   updateTasks({ reviewId: t.id, problem: '' })
 }
 export async function propose(p: Proposal, replace?: Task) {
-  const t = await api.plan(p, replace && ticket(replace))
-  review(t)
-  return t
+  let candidate = p
+  for (;;) {
+    try {
+      const t = await api.plan(candidate, replace && ticket(replace))
+      review(t)
+      return t
+    } catch (e) {
+      if (replace || !(e instanceof WorkspaceError) || e.code !== 'OCCUPIED' || !e.path) throw e
+      const target = e.path
+      const index =
+        ['archive', 'index'].includes(candidate.category) && noteDestination(candidate).output === target
+      if (!index && !['files', 'code'].includes(candidate.category)) throw e
+      const name = await promptUser({
+        title: '目标已存在',
+        description: target + ' 已被占用，原文件会保留。请更改新项目的名称，或取消本次操作。',
+        field: index ? '索引文件名' : '新名称',
+        initial: basename(target),
+        confirm: '重新生成预览',
+      })
+      if (!name) throw Error('已取消，没有写入文件。')
+      if (
+        name.includes('/') ||
+        (index && !/\.md$/i.test(name)) ||
+        (candidate.category === 'code' && !/\.js$/i.test(name))
+      )
+        throw Error('请保留文件扩展名并输入有效名称')
+      const next = validPath(join(parent(target), name))
+      candidate = index
+        ? await reviseIndex(
+            api,
+            candidate,
+            candidate.guards.map((g) => g.path),
+            maxBytes(),
+            next,
+          )
+        : {
+            ...candidate,
+            steps: candidate.steps.map((op) => (op.target === target ? { ...op, target: next } : op)),
+          }
+    }
+  }
 }
 function moved(path: string, ops: Operation[], undo: boolean) {
   for (const op of ops)

@@ -14,6 +14,9 @@ test('T09 仅问题、路径、选区与正文分别授权', async () => {
   expect(await disclose(db, paths, '只发这一行', 'text', 1024)).toEqual([
     { path: paths[0], text: '只发这一行' },
   ])
+  await expect(disclose(db, [...paths, '收件箱/DNS.md'], '过期选区', 'text', 1024)).rejects.toThrow(
+    '过期',
+  )
   expect(read).not.toHaveBeenCalled()
   const [full] = await disclose(db, paths, '', 'text', 1024)
   expect(full.text).toContain('三次握手')

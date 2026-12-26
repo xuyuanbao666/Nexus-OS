@@ -108,11 +108,15 @@ export function Files() {
     const a = rows.findIndex((r) => r.path === anchor),
       b = rows.findIndex((r) => r.path === path)
     if (range && a >= 0) {
-      patch({ selected: rows.slice(Math.min(a, b), Math.max(a, b) + 1).map((r) => r.path) })
+      patch({
+        contextualText: '',
+        selected: rows.slice(Math.min(a, b), Math.max(a, b) + 1).map((r) => r.path),
+      })
       return
     }
     setAnchor(path)
     patch({
+      contextualText: '',
       selected: single
         ? [path]
         : selected.includes(path)
@@ -206,7 +210,7 @@ export function Files() {
               key={key}
               onClick={() => {
                 setSection(key)
-                patch({ selected: [] })
+                patch({ contextualText: '', selected: [] })
                 setDrawer(false)
                 search('')
               }}
@@ -253,7 +257,9 @@ export function Files() {
                 aria-label="全选"
                 checked={all}
                 disabled={!rows.length}
-                onChange={() => patch({ selected: all ? [] : rows.map((r) => r.path) })}
+                onChange={() =>
+                  patch({ contextualText: '', selected: all ? [] : rows.map((r) => r.path) })
+                }
               />
               <button onClick={() => sortBy('name')}>
                 名称

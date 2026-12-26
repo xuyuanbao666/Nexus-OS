@@ -20,35 +20,101 @@ export type Reply = {
   task?: Task
   tasks?: boolean
 }
+// Parse only the request. Folder names and note bodies never introduce commands.
+const toFolder =
+  /(?:转移到|移(?:动|入)?到|移动至|转到|移入|放到|放进|归档(?:到|至|进)|整理(?:到|至)|存到|保存到|放入|挪到|搬到|归入|移至|收进|分类到|转入)/
+
 export function destination(q: string) {
-  const match = q.match(
-    /(?:移(?:动|入)?到|转到|移入|放到|放进|归档(?:到|至|进)?|整理到|移动至|存到|保存到|放入|挪到|转移到)\s*(?:文件夹|目录)?\s*(?:[「『“"《]([^」』”"》]+)[」』”"》]|([^\s，。；,;]+))/,
+  const action =
+    toFolder.exec(q) ??
+    /(?:归档|整理|移动|放|移|挪)(?:[^，。；,;]{1,100}?(?:文档|笔记|资料|文件))?(?:到|至)/.exec(q) ??
+    /归档(?=\s*[「『“"《])/.exec(q)
+  if (!action) return
+  const rest = q.slice(action.index + action[0].length).replace(/^\s*(?:文件夹|目录)?\s*/, '')
+  const quoted = rest.match(/^[「『“"《]([^」』”"》]+)[」』”"》]/)?.[1]
+  const target =
+    quoted ??
+    rest
+      .split(/(?:\s|，|。|；|,|;|！|？|并且?|然后|同时|再生成|后生成)/)[0]
+      .replace(/(?<!根)(?:目录|文件夹)$/, '')
+  if (target === '根目录' || target === '/') return ''
+  if (
+    !target ||
+    (!quoted && /^(这些|所选|选中|所有|我的|并|一下|生成|该|那里|合适的|指定的)/.test(target))
   )
-  const s = (match?.[1] ?? match?.[2])?.replace(/(?:目录|文件夹)$/, '').replace(/\/$/, '')
-  if (s && /^(这些|所选|选中|所有|我的|.*笔记|并|一下|生成|文件$)/.test(s) && !s.includes('/')) return
-  if (s === '根目录') return ''
-  return s ? validPath(s) : undefined
+    return
+  return validPath(target.replace(/\/$/, ''))
+}
+
+function sourcePhrase(q: string) {
+  return q.split(toFolder, 1)[0]
 }
 export function sourceFolder(q: string, fallback: string) {
-  if (q.includes('收件箱')) return '收件箱'
-  const s = q.match(
-    /(?:把|将|从|整理|在)\s*[「“"]?([^」”"\\，, ]+?)[」”"]?(?:目录|文件夹)?(?:里|中|下)(?:的)?/,
-  )?.[1]
-  if (!s || /^(当前|这里|选|所选|目|选定|选中)/.test(s)) return fallback
-  return validPath(s)
+  const source = sourcePhrase(q)
+  const match = source.match(
+    /(?:^|把|将|从|整理|在|归档)\s*(?:[「『“"《]([^」』”"》]+)[」』”"》]|([^「」“”"\\，, ]+?))(?:目录|文件夹)?(?:里|中|下)(?:的)?/,
+  )
+  const path = match?.[1] ?? match?.[2]?.replace(/^(?:请|帮我|请帮我)?(?:把|将|从|整理|在|归档)/, '')
+  if (path === '根目录' || (path === '根' && source.includes('根目录'))) return ''
+  if (path && !/^(当前|这里|选|所选|目|选定|选中|这几|我选)/.test(path)) return validPath(path)
+  if (source.includes('收件箱')) return '收件箱'
+  return fallback
 }
+
+const digits: Record<string, number> = {
+  零: 0,
+  一: 1,
+  二: 2,
+  两: 2,
+  三: 3,
+  四: 4,
+  五: 5,
+  六: 6,
+  七: 7,
+  八: 8,
+  九: 9,
+}
+export function readCount(raw: string) {
+  if (/^\d+$/.test(raw)) return Number(raw)
+  if (raw.includes('十')) {
+    const [left, right] = raw.split('十')
+    return (left ? digits[left] : 1) * 10 + (right ? digits[right] : 0)
+  }
+  return digits[raw]
+}
+
+export function noteCount(q: string) {
+  const raw = sourcePhrase(q).match(
+    /(\d+|[零一二两三四五六七八九十]+)\s*(?:份|篇|个)\s*(?=[^，。；、,;]{0,20}(?:笔记|文章|资料|文档|文件))/,
+  )?.[1]
+  return raw ? readCount(raw) : undefined
+}
+
 export function topicOf(q: string) {
-  if (/网络(?:相关的?|类的?)?(?:笔记|资料|文档)|关于网络/.test(q)) return '网络'
-  const s =
-    q.match(
-      /(?:关于|主题(?:为|是)?|[「“"])([\u4e00-\u9fa5a-zA-Z0-9]{1,20}?)(?:[」”"]|的?(?:笔记|资料|文档))/,
-    )?.[1] ??
-    q.match(
-      /(?:份|篇|里的|中的|下的|全部|所有|归档|整理)([\u4e00-\u9fa5a-zA-Z0-9]{1,16}?)(?:相关的?|类的?)?(?:笔记|资料|文档)/,
+  const subject = sourcePhrase(q)
+  const explicit = subject.match(
+    /(?:关于|主题(?:为|是)?)\s*[「『“"《]?([\p{L}\p{N}+#-]{1,20}?)(?:[」』”"》]|相关|的?(?:笔记|文章|资料|文档|文件)|$)/u,
+  )?.[1]
+  if (explicit) return explicit
+  const clause =
+    subject
+      .split(
+        /(?:里的|中的|下的|里|下|全部|所有|[零一二两三四五六七八九十\d]+\s*(?:篇|份|个)|将|把|归档|整理|所选的?|选择的?|选定的?|选中的?|收件箱)/,
+      )
+      .at(-1) ?? ''
+  const s = clause
+    .trim()
+    .match(
+      /^[「『“"《]?([\p{L}\p{N}+#-]{1,20}?)[」』”"》]?(?:相关的?|类的?|的)?(?:笔记|文章|资料|文档|文件)/u,
     )?.[1]
-  return s && !/^(这些|所选|选中|选择|所有|全部|我的|当前|的|学习|选中的|这几份|选定的|工作区)/.test(s)
-    ? s
-    : ''
+  if (
+    !s ||
+    /^(这些|所选|选中|选择|所有|全部|我的|当前|的|选中的|这几份|选定的|工作区|给|为|用|从|几份|这几|上述|本周|这批|我|请|根据|帮我)/.test(
+      s,
+    )
+  )
+    return ''
+  return s
 }
 function relevant(n: Note, topic: string, raw: string) {
   const haystack = [n.title, n.point, n.path, raw].join(' ').toLowerCase()
@@ -90,14 +156,37 @@ export async function offline(api: WorkspaceAPI, q: string, c: Context): Promise
       tasks: true,
     }
   }
+  const search = q.match(
+    /^(?:请|帮我|请帮我)?\s*(查找|查一查|找出|找一下|搜索|搜一下|搜|打开|查看|读一下|阅读)\s*(?:文件|笔记)?\s*(.*)$/,
+  )
+  if (search || (isNote(q) && !/归档|移到|移动/.test(q))) {
+    const keyword = (search?.[2] ?? q).replace(/[「」“”"?？。]/g, '').trim()
+    if (!keyword) return { text: '要查找什么文件？例如「查找 DNS」。' }
+    const open = !search || /打开|查看|读/.test(search[1])
+    const matches = c.selected.length
+      ? c.selected.filter((p) => p.toLowerCase().includes(keyword.toLowerCase()))
+      : (await findFiles(api, keyword, c.signal)).filter((f) => f.kind === 'file').map((f) => f.path)
+    if (open && matches.length === 1) return { text: '已找到 ' + matches[0] + '。', open: matches[0] }
+    return {
+      text: matches.length
+        ? '找到 ' + matches.length + ' 份文件，请选择要打开的文件。'
+        : '未找到「' + keyword + '」，请检查文件名或上下文范围。',
+      files: matches,
+    }
+  }
   const index = /索引|目录清单|链接清单|汇总/.test(q)
-  const move = /归档|移动|挪到|移到|移入|放进|转移到|放到|整理到|放入|转到|分类/.test(q)
+  const move =
+    /归档|移动|挪到|移到|移入|放进|转移到|放到|整理到|整理至|移至|放入|转到|搬到|归入|收进|转入|分类/.test(
+      q,
+    )
   if (move || index || /整理/.test(q)) {
     const dest = destination(q)
     if (dest === undefined && (move || !index))
       return {
         text: '要把笔记放到哪个目录？请补充相对路径，例如「把选中的笔记移到「学习/计算机网络」并生成索引」。',
       }
+    if (!c.selected.length && /所选|选中|勾选|选定的/.test(q))
+      return { text: '请先在文件中勾选要处理的笔记，再点「交给助手」。' }
     const source = sourceFolder(q, c.folder)
     const paths = c.selected.length
       ? c.selected
@@ -131,6 +220,18 @@ export async function offline(api: WorkspaceAPI, q: string, c: Context): Promise
           '的笔记。请在文件中勾选 Markdown 或纯文本再试。',
       }
     c.signal.throwIfAborted()
+    const wanted = noteCount(q)
+    if (wanted !== undefined && notes.length !== wanted) {
+      return {
+        text:
+          '你指定了 ' +
+          wanted +
+          ' 份，但当前范围有 ' +
+          notes.length +
+          ' 份匹配。请在文件中勾选需要的笔记，或修改数量后再试。',
+        files: notes.map((n) => n.path),
+      }
+    }
     const proposal = await buildIndex(api, {
       goal: q,
       notes,
@@ -152,24 +253,6 @@ export async function offline(api: WorkspaceAPI, q: string, c: Context): Promise
         skipped.length +
         ' 份。请检查路径和预览，确认前不会写入。',
       proposal,
-    }
-  }
-  const search = q.match(
-    /^(?:请|帮我|请帮我)?\s*(查找|查一查|找出|找一下|搜索|搜一下|搜|打开|查看|读一下|阅读)\s*(?:文件|笔记)?\s*(.*)$/,
-  )
-  if (search || isNote(q)) {
-    const keyword = (search?.[2] ?? q).replace(/[「」“”"?？。]/g, '').trim()
-    if (!keyword) return { text: '要查找什么文件？例如「查找 DNS」。' }
-    const open = !search || /打开|查看|读/.test(search[1])
-    const matches = c.selected.length
-      ? c.selected.filter((p) => p.toLowerCase().includes(keyword.toLowerCase()))
-      : (await findFiles(api, keyword, c.signal)).filter((f) => f.kind === 'file').map((f) => f.path)
-    if (open && matches.length === 1) return { text: '已找到 ' + matches[0] + '。', open: matches[0] }
-    return {
-      text: matches.length
-        ? '找到 ' + matches.length + ' 份文件，请选择要打开的文件。'
-        : '未找到「' + keyword + '」，请检查文件名或上下文范围。',
-      files: matches,
     }
   }
   return {

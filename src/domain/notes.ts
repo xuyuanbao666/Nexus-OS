@@ -130,12 +130,19 @@ export async function reviseIndex(
     index: !!output,
     output: alternate ?? output,
     questions: old?.kind === 'create' && old.text.includes('\n   自测：'),
-    skipped: original.skipped,
+    skipped: [
+      ...new Set([
+        ...original.skipped,
+        ...original.guards.map((g) => g.path).filter((path) => !included.includes(path)),
+      ]),
+    ],
   })
   const fresh = p.steps.find((o) => o.kind === 'create')
   if (original.category === 'workflow' && fresh && old)
     fresh.text = fresh.text.replace(/^# .*/, () => old.text.split('\n')[0])
   p.category = original.category
-  p.roles = original.roles
+  p.roles = original.roles.map((role) =>
+    role.role === '提取标题' ? { ...role, summary: notes.map((n) => n.title).join('、') } : role,
+  )
   return p
 }

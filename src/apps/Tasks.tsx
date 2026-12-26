@@ -1,3 +1,4 @@
+import { useChat } from '../shell/chat'
 import { usePlugins } from '../shell/plugins'
 import { useJobs } from '../shell/jobs'
 import { type RoleSummary } from '../domain/protocol'
@@ -240,6 +241,11 @@ export function TaskDialog() {
 }
 function Review({ task: t }: { task: Task }) {
   const { busy, problem } = useTasks()
+  const origin = useChat(
+    (s) =>
+      s.threads.flatMap((c) => c.messages).find((m) => m.taskId === t.id && m.role === 'assistant')
+        ?.mode,
+  )
   const [original] = useState(t.proposal)
   const [revising, setRevising] = useState(false)
   const [checked, setChecked] = useState(() => t.proposal.guards.map((g) => g.path))
@@ -281,15 +287,20 @@ function Review({ task: t }: { task: Task }) {
     <Modal title="改动预览" close={close} wide>
       <div className="plan-body scroll">
         <small>
+          {origin && origin + ' · '}
           {ws.name} · {ws.sample && api.native ? '应用数据目录' : ws.root} · {statusLabels[t.status]} · v
           {t.version}
         </small>
         <h3>{t.proposal.goal}</h3>
         <div className="counts row">
           {!!moves.length && <span>移动 {moves.length} 份文件</span>}
-          {steps.length > moves.length && (
+          {steps.some((o) => o.kind === 'mkdir') && (
+            <span>新建 {steps.filter((o) => o.kind === 'mkdir').length} 个目录</span>
+          )}
+          {steps.some((o) => o.kind === 'create') && (
             <span>
-              新建 {steps.length - moves.length} 份{t.proposal.category === 'archive' ? '索引' : '项目'}
+              新建 {steps.filter((o) => o.kind === 'create').length} 份
+              {['archive', 'index', 'workflow'].includes(t.proposal.category) ? '索引' : '文件'}
             </span>
           )}
           {!!skipped.length && <span>跳过 {skipped.length} 份文件</span>}
@@ -360,7 +371,7 @@ function Review({ task: t }: { task: Task }) {
         </p>
       )}
       <footer className="actions">
-        {(problem || t.status === 'failed') && canRevise && (
+        {(t.status === 'failed' || (t.status === 'pending' && problem)) && canRevise && (
           <>
             <button className="btn" disabled={revising} onClick={() => void redo(checked)}>
               重新生成预览
@@ -398,7 +409,7 @@ function Review({ task: t }: { task: Task }) {
                 关闭
               </button>
             )}
-            <TaskActions task={t} />
+            {t.status !== 'failed' && t.status !== 'pending' && <TaskActions task={t} />}
           </>
         )}
       </footer>

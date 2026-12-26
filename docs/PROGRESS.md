@@ -38,3 +38,11 @@
 - 在 Linux 的真实 Tauri 开发窗口连接本机 Ollama 协议测试服务，成功列出测试模型、流式接收回复、获取统计程序，显式复制三份笔记后分别计算出 111、107、122 个字符（含空白）。循环示例超过时间后终止。证据见 screenshots/native-linux-workbench-fixture.png 和 native-linux-workbench-timeout.png。这次使用的是协议夹具。
 - 补充了授权目录身份绑定、进程锁、移动目录内文件版本校验、同名空目录撤销保护和逐步取消。新增的四个浏览器恢复测试最初有两个失败，修正后全部通过。现有 20 项 Vitest 和 14 项 Rust 测试通过，Clippy 按警告即失败检查通过。
 - 第一轮 Playwright 全套有 12 项通过。T01 在入场动画期间取坐标，误差 1 像素，已改为等待动画结束再测量。下一步复测、验证打包产物，整理完整验收结果。Windows 交叉编译进行中，Windows 与 macOS 图形会话尚未验证。
+
+### M6 · 冲突处理和原生目录复测
+
+- T01 继续使用精确坐标断言，等待窗口入场动画结束后连跑三次通过。浏览器归档套件 7 项通过，包括预览后占用、修改索引名称，以及首次签发前即存在目标的情况。离线解析加入中文数量、不同主题、来源和目标目录区分。Vitest 22 项通过。
+- Linux 实际使用 GTK 目录选择器授权单独的临时目录。打开 UTF-8 中文笔记并使用 Ctrl+S 保存，核对磁盘内容。撤权后 SQLite 中只剩示例，外部文件的 SHA-256 与撤权前一致。证据见 screenshots/native-linux-authorized.png。
+- 通过真实 Tauri 窗口签发归档 v1，在示例目录外部编辑 DNS.md，点击确认后四个文件均留在收件箱。重新生成 v2 后执行成功，移动后的 DNS 保留新增内容。见 screenshots/native-linux-preview.png 和 native-linux-stale.png。
+- 模拟窗口管理器发出原生关闭请求，未保存编辑时选择取消会留下窗口。再次关闭，选「全部保存」后进程退出，在磁盘找到了新内容。见 screenshots/native-linux-unsaved.png。
+- Windows GNU 目标在 Linux 交叉编译成功，试打 NSIS 包并检查包含主程序与 WebView2Loader.dll，未在 Windows 安装。下一步验证最终构建、键盘操作与更多失败路径。

@@ -125,6 +125,8 @@ export async function navigate(folder: string, clear = true) {
       patch({
         folder,
         entries,
+        contextualText:
+          clear || !entries.some((f) => f.path === desk().selected[0]) ? '' : desk().contextualText,
         selected: clear ? [] : desk().selected.filter((x) => entries.some((f) => f.path === x)),
         revision: desk().revision + 1,
         error: '',
@@ -262,6 +264,6 @@ export async function bootstrap() {
 }
 export async function showPath(path: string) {
   await navigate(parent(path))
-  patch({ selected: [path] })
+  patch({ selected: [path], contextualText: '' })
   openApp('files')
 }
