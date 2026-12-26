@@ -1,0 +1,48 @@
+.workbench {
+  padding: 16px 20px;
+}
+.workbench > .row {
+  margin: 8px 0;
+  flex-wrap: wrap;
+}
+.workbench > .row input {
+  min-width: 120px;
+}
+.panes {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 12px;
+}
+.panes .row {
+  min-height: 36px;
+}
+.panes textarea,
+.panes pre,
+.console {
+  height: clamp(165px, 25vh, 290px);
+  background: var(--field);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: 12px;
+  line-height: 1.6;
+  font:
+    13px/1.7 Consolas,
+    monospace;
+  margin: 0;
+  tab-size: 2;
+}
+.console {
+  height: auto;
+  min-height: 92px;
+  max-height: 210px;
+  margin: 12px 0;
+  color: var(--accent);
+}
+@container (max-width:580px) {
+  .panes {
+    grid-template-columns: 1fr;
+  }
+  .workbench {
+    padding: 10px;
+  }
+}

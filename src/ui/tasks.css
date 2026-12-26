@@ -1,0 +1,173 @@
+.new-wrap {
+  position: relative;
+}
+.new-wrap > .btn {
+  font-size: 13px;
+  background: var(--tint);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
+  padding: 4px 9px;
+  min-height: 30px;
+}
+.new-wrap > .btn .lucide:last-child {
+  width: 12px;
+}
+.new-menu {
+  right: 0;
+  top: calc(100% + 5px);
+  width: 132px;
+}
+.new-menu button {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 8px;
+  font-size: 13px;
+  gap: 10px;
+}
+.plan-body {
+  max-height: calc(100dvh - 220px);
+  padding: 0 6px 0 0;
+}
+.plan-body h3,
+.task-item h3 {
+  font-size: 15px;
+  font-weight: 500;
+  margin: 10px 0 12px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.counts {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.counts span,
+.badge {
+  font-size: 12px;
+  padding: 3px 8px;
+  background: var(--tint);
+  color: var(--accent);
+  border-radius: 6px;
+}
+.changes {
+  margin: 12px 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.change {
+  background: var(--pane);
+  padding: 10px 14px;
+}
+.change + .change {
+  border-top: 1px solid var(--line);
+}
+.change b {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent);
+}
+.change .row svg {
+  color: var(--accent);
+}
+.change .path,
+.skip {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+  line-height: 1.8;
+}
+.change .path svg {
+  width: 14px;
+}
+.skip {
+  margin: 0;
+  background: var(--soft);
+}
+.generated {
+  margin: 12px 0 0;
+  border-radius: 10px;
+  background: var(--soft);
+  padding: 12px 16px;
+  font-size: 13px;
+}
+.generated summary,
+.task-item summary {
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--muted);
+}
+.generated .markdown h1 {
+  margin-top: 12px;
+  font-size: 16px;
+}
+.tasks-body {
+  padding: 18px;
+}
+.task-item {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--pane);
+  margin: 12px 0;
+  padding: 16px;
+}
+.task-actions {
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.task-item .warning {
+  margin-bottom: 12px;
+}
+.task-item summary {
+  overflow-wrap: anywhere;
+}
+.modal-inner .desc {
+  white-space: pre-wrap;
+}
+.modal-inner > .warning {
+  max-height: 14dvh;
+  overflow: auto;
+}
+@container (max-width:480px) {
+  .file-tools {
+    gap: 3px;
+  }
+  .new-wrap > .btn {
+    padding: 4px 6px;
+  }
+  .file-tools b {
+    font-size: 14px;
+  }
+}
+@media (max-width: 500px) {
+  .modal-inner {
+    padding: 14px;
+  }
+  .plan-body {
+    max-height: calc(100dvh - 245px);
+  }
+  .change {
+    padding: 8px 10px;
+  }
+  .plan-body h3 {
+    font-size: 14px;
+  }
+  .counts {
+    gap: 4px;
+  }
+  .counts span {
+    padding: 3px 5px;
+  }
+}
+.include {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 12px;
+  max-height: 105px;
+  overflow: auto;
+}
+.include .check {
+  margin: 0;
+  font-size: 13px;
+}

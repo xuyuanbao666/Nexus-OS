@@ -1,0 +1,125 @@
+.flows > .bar {
+  flex-wrap: wrap;
+}
+.flows > .bar select {
+  max-width: 145px;
+}
+.flows > .bar input {
+  min-width: 120px;
+}
+.flow-work {
+  display: flex;
+}
+.flow-work aside {
+  width: 202px;
+  flex: none;
+  background: var(--pane);
+  padding: 12px;
+  border-right: 1px solid var(--line);
+}
+.flow-work aside > button {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  font-size: 13px;
+  gap: 8px;
+  padding: 9px;
+}
+.flow-work aside > button svg:first-child {
+  color: var(--accent);
+}
+.flow-work aside > button svg:last-child,
+.flow-card svg:last-child {
+  margin-left: auto;
+  width: 14px;
+  color: var(--muted);
+}
+.flow-canvas {
+  background-image: radial-gradient(var(--edge) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+.wires {
+  position: absolute;
+  inset: 0;
+  color: var(--accent);
+  pointer-events: none;
+}
+.flow-node {
+  position: absolute;
+  width: 196px;
+  height: 70px;
+  border-radius: 12px;
+  background: var(--head);
+  border: 1px solid var(--edge);
+}
+.flow-node.chosen {
+  border-color: var(--accent);
+}
+.flow-card {
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 10px 14px;
+  text-align: left;
+  cursor: grab;
+  touch-action: none;
+}
+.flow-card svg:first-child {
+  color: var(--accent);
+}
+.flow-card small {
+  font-size: 12px;
+}
+.flow-node .port {
+  position: absolute;
+  top: -7px;
+  left: calc(50% - 7px);
+  background: var(--accent);
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid var(--head);
+  cursor: crosshair;
+  z-index: 1;
+}
+.flow-node .port:after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+.flow-node .outlet {
+  top: auto;
+  bottom: -7px;
+}
+.flow-node .wiring,
+.flow-node .port:hover {
+  background: var(--warn);
+  box-shadow: 0 0 0 3px var(--tint);
+}
+@container (max-width:610px) {
+  .flow-work {
+    flex-direction: column;
+  }
+  .flow-work aside {
+    width: 100%;
+    height: 135px;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .flow-work aside > button {
+    width: auto;
+  }
+  .flow-work aside > p,
+  .flow-work aside > h4 {
+    display: none;
+  }
+  .inspector {
+    width: 100%;
+  }
+  .inspector .field {
+    margin: 4px 0;
+  }
+}

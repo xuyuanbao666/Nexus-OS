@@ -1,0 +1,196 @@
+use super::*;
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::TcpListener,
+    sync::oneshot,
+};
+
+async fn server(code: u16, data: &str, delay: u64) -> (String, oneshot::Receiver<String>) {
+    let tcp = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", tcp.local_addr().unwrap());
+    let (tx, rx) = oneshot::channel();
+    let body = data.to_owned();
+    tokio::spawn(async move {
+        let (mut stream, _) = tcp.accept().await.unwrap();
+        let mut buf = vec![0; 65536];
+        let mut n = 0;
+        loop {
+            let size = stream.read(&mut buf[n..]).await.unwrap();
+            n += size;
+            if size == 0 {
+                break;
+            }
+            if let Some(i) = buf[..n].windows(4).position(|w| w == b"\r\n\r\n") {
+                let header = String::from_utf8_lossy(&buf[..i]).to_lowercase();
+                let count = header
+                    .lines()
+                    .find_map(|s| s.strip_prefix("content-length: "))
+                    .unwrap_or("0")
+                    .parse::<usize>()
+                    .unwrap();
+                if n >= i + 4 + count {
+                    break;
+                }
+            }
+        }
+        let _ = tx.send(String::from_utf8_lossy(&buf[..n]).to_string());
+        tokio::time::sleep(Duration::from_millis(delay)).await;
+        let header = format!(
+            "HTTP/1.1 {code} Response\r\nContent-length: {}\r\nConnection: close\r\n\r\n",
+            body.len()
+        );
+        if stream.write_all(header.as_bytes()).await.is_err() {
+            return;
+        }
+        for group in body.as_bytes().chunks(5) {
+            if stream.write_all(group).await.is_err() {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    });
+    (url, rx)
+}
+fn provider(kind: Kind, endpoint: String) -> Provider {
+    // Only this module can point the cloud protocol at a local HTTP test double.
+    let service = Service {
+        kind,
+        endpoint,
+        model: "test".into(),
+        timeout: 1,
+    };
+    Provider::configured(service, Some(Secret::new("test-only".into()))).unwrap()
+}
+fn question() -> Prompt {
+    Prompt {
+        question: "你好".into(),
+        purpose: Purpose::Chat,
+        files: vec![],
+    }
+}
+#[tokio::test]
+async fn t09_ndjson_and_sse_fragments() -> Result<()> {
+    let local="{\"done\":false,\"message\":{\"content\":\"分\"}}\n{\"done\":false,\"message\":{\"content\":\"段\"}}\n{\"done\":true}\n";
+    let cloud=": ping\r\ndata: {\"choices\":[{\"delta\":{\"content\":\"分\"}}]}\r\n\r\ndata: {\"choices\":[{\"delta\":{\"content\":\"段\"}}]}\n\ndata: [DONE]\n\n";
+    for (kind, data) in [(Kind::Local, local), (Kind::Cloud, cloud)] {
+        let (url, request) = server(200, data, 0).await;
+        let mut out = vec![];
+        provider(kind, url)
+            .stream(question(), CancellationToken::new(), |s| {
+                out.push(s);
+                Ok(())
+            })
+            .await?;
+        assert_eq!(out, ["分", "段"]);
+        let raw = request.await?;
+        assert!(raw.starts_with(if kind == Kind::Cloud {
+            "POST /chat/completions "
+        } else {
+            "POST /api/chat "
+        }));
+        assert_eq!(
+            raw.to_lowercase().contains("authorization: bearer"),
+            kind == Kind::Cloud
+        );
+        let body: Value = serde_json::from_str(raw.split_once("\r\n\r\n").unwrap().1)?;
+        assert_eq!(body["messages"][1]["content"], "你好");
+        assert_eq!(body["stream"], true);
+    }
+    Ok(())
+}
+#[tokio::test]
+async fn t09_model_lists_and_explicit_metadata() -> Result<()> {
+    for (kind, data, path) in [
+        (Kind::Local, r#"{"models":[{"name":"a"}]}"#, "/api/tags"),
+        (Kind::Cloud, r#"{"data":[{"id":"a"}]}"#, "/models"),
+    ] {
+        let (url, request) = server(200, data, 0).await;
+        assert_eq!(provider(kind, url).models().await?, ["a"]);
+        assert!(request.await?.starts_with(&format!("GET {path} ")));
+    }
+    let (url, request) = server(
+        200,
+        "data: {\"choices\":[{\"delta\":{\"content\":\"OK\"}}]}\n\ndata: [DONE]\n",
+        0,
+    )
+    .await;
+    let prompt = Prompt {
+        purpose: Purpose::Plan,
+        question: "归档".into(),
+        files: vec![Excerpt {
+            path: "选中.md".into(),
+            text: None,
+        }],
+    };
+    provider(Kind::Cloud, url)
+        .stream(prompt, CancellationToken::new(), |_| Ok(()))
+        .await?;
+    let data = request.await?;
+    assert!(data.contains("选中.md") && !data.contains("尚未授权的正文"));
+    let body: Value = serde_json::from_str(data.split_once("\r\n\r\n").unwrap().1)?;
+    assert_eq!(body["response_format"]["type"], "json_object");
+    assert!(!body["messages"][1]["content"]
+        .as_str()
+        .unwrap()
+        .contains("text"));
+    Ok(())
+}
+#[tokio::test]
+async fn t09_timeout_stop_limits_and_errors() {
+    for (code, body, delay, expected) in [
+        (200, "not-json\n", 0, "JSON"),
+        (200, "{}\n", 0, "done"),
+        (200, "", 1300, "超时"),
+        (429, "", 0, "限流"),
+        (503, "", 0, "不可用"),
+        (401, "", 0, "凭据"),
+        (302, "", 0, "不可用"),
+    ] {
+        let (url, _) = server(code, body, delay).await;
+        let err = provider(Kind::Local, url)
+            .stream(question(), CancellationToken::new(), |_| Ok(()))
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains(expected), "{err}");
+    }
+    for kind in [Kind::Local, Kind::Cloud] {
+        let (url, request) = server(200, "", 5000).await;
+        let ctrl = CancellationToken::new();
+        let stop = ctrl.clone();
+        tokio::spawn(async move {
+            let _ = request.await;
+            stop.cancel()
+        });
+        let err = provider(kind, url)
+            .stream(question(), ctrl, |_| Ok(()))
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("停止"))
+    }
+}
+#[test]
+fn t09_credential_and_address_rules() {
+    let mut s = Service {
+        kind: Kind::Cloud,
+        endpoint: "https://example.invalid/v1".into(),
+        model: "test".into(),
+        timeout: 10,
+    };
+    assert!(s.validate().is_ok());
+    assert!(Provider::new(s.clone(), None).is_err());
+    for endpoint in [
+        "http://example.invalid",
+        "https://example.invalid/?secret=x",
+        "https://user:pass@example.invalid",
+        "file:///home",
+    ] {
+        s.endpoint = endpoint.into();
+        assert!(s.validate().is_err());
+    }
+    s.kind = Kind::Local;
+    s.endpoint = "http://example.invalid".into();
+    assert!(s.validate().is_err());
+    s.endpoint = "http://localhost:11434".into();
+    assert!(Provider::new(s, None).is_ok());
+}

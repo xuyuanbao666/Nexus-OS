@@ -1,0 +1,17 @@
+{
+  "mode": "offline",
+  "local": {
+    "kind": "local",
+    "endpoint": "http://127.0.0.1:11434",
+    "model": "",
+    "timeout": 60
+  },
+  "cloud": {
+    "kind": "cloud",
+    "endpoint": "https://api.openai.com/v1",
+    "model": "",
+    "timeout": 60
+  },
+  "remember": false,
+  "defaultDisclosure": false
+}

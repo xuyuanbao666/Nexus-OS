@@ -1,0 +1,63 @@
+.center-body {
+  padding: 24px;
+}
+.plugin-catalog {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+.plugin-catalog button {
+  padding: 16px;
+  background-color: var(--soft);
+  border: 1px solid var(--edge);
+  text-align: left;
+  justify-content: flex-start;
+  gap: 12px;
+}
+.plugin-catalog .chosen {
+  border-color: var(--accent);
+  background-color: var(--tint);
+}
+.plugin-catalog svg {
+  width: 24px;
+  height: 24px;
+}
+.plugin-catalog small {
+  display: block;
+  margin-top: 4px;
+}
+.center-body article {
+  padding: 20px;
+  background: var(--pane);
+  margin-top: 20px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.center-body article .row {
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.center-body pre {
+  color: var(--dim);
+}
+.timer time {
+  font-size: clamp(38px, 11cqw, 68px);
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+.app-icon.center {
+  background: linear-gradient(145deg, #ffad66, #df674e);
+}
+.app-icon.workflow {
+  background: linear-gradient(145deg, #9b8bff, #783fe9);
+}
+.app-icon.code {
+  background: linear-gradient(145deg, #198ca1, #2f4a8c);
+}
+.app-icon.focus {
+  background: linear-gradient(145deg, #f99f95, #cd555f);
+}
+.app-icon.stats {
+  background: linear-gradient(145deg, #55c8ac, #189486);
+}

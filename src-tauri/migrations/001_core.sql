@@ -1,0 +1,19 @@
+CREATE TABLE IF NOT EXISTS workspace (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, root TEXT UNIQUE NOT NULL, epoch TEXT NOT NULL,
+  sample INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS setting (
+  workspace TEXT NOT NULL REFERENCES workspace(id) ON DELETE CASCADE,
+  key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (workspace,key)
+);
+CREATE TABLE IF NOT EXISTS task (
+  workspace TEXT NOT NULL REFERENCES workspace(id) ON DELETE CASCADE, id TEXT PRIMARY KEY,
+  version INTEGER NOT NULL, status TEXT NOT NULL, updated INTEGER NOT NULL,
+  payload TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS task_history ON task(workspace,updated DESC);
+CREATE TABLE IF NOT EXISTS operation_log (
+ task_id TEXT NOT NULL REFERENCES task(id) ON DELETE CASCADE, version INTEGER NOT NULL,
+ position INTEGER NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(task_id,version,position)
+);
+PRAGMA user_version = 1;

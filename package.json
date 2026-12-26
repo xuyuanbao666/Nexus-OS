@@ -1,0 +1,52 @@
+{
+  "name": "nexus-os",
+  "version": "0.1.0",
+  "description": "中文优先的本地文件桌面工作环境",
+  "type": "module",
+  "private": true,
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "desktop:dev": "tauri dev",
+    "lint": "eslint src tests *.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "test:native": "cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --locked",
+    "build": "pnpm typecheck && vite build",
+    "desktop:build": "tauri build"
+  },
+  "dependencies": {
+    "@jitl/quickjs-singlefile-browser-release-sync": "0.31.0",
+    "@tauri-apps/api": "^2.9.0",
+    "idb": "^8.0.3",
+    "lucide-react": "^0.562.0",
+    "quickjs-emscripten-core": "0.31.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-markdown": "^10.1.0",
+    "zod": "^4.2.0",
+    "zustand": "^5.0.9"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "@playwright/test": "^1.57.0",
+    "@tauri-apps/cli": "^2.9.0",
+    "@types/node": "^24.10.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.1.0",
+    "eslint": "^9.39.0",
+    "eslint-plugin-react-hooks": "^7.0.1",
+    "fake-indexeddb": "^6.2.5",
+    "globals": "^16.5.0",
+    "prettier": "^3.10.3",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.50.0",
+    "vite": "^7.3.0",
+    "vitest": "^4.0.16"
+  }
+}

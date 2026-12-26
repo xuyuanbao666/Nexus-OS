@@ -1,1 +1,101 @@
-# Nexus-OS
+# Nexus OS
+
+中文桌面工作环境。在文件窗口选择资料，助手列出每一项改动。你可以修改预览、取消、确认写入，也可以从任务中心撤销已完成的操作。
+
+## 一分钟体验 · 无需密钥
+
+用 Node.js 24 和 pnpm 11，在仓库根目录运行以下命令。
+
+```bash
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+打开 [http://127.0.0.1:5173](http://127.0.0.1:5173)。浏览器只操作当前站点 IndexedDB 内的**沙盒文件**。需要使用本机目录或连接模型时，先装好下文的桌面依赖，另开终端执行 `pnpm desktop:dev`。两端的示例、设置、任务相互独立。
+
+1. 保持首次启动的「示例工作区」，在助手里点「归档网络笔记并生成索引」。也可以按 **Ctrl / Cmd + K** 输入下面的整句话，按回车填入助手，再点发送。
+
+   > 把收件箱里的三份网络笔记移到「学习/计算机网络」，生成一份带原文链接的复习索引，先给我看改动。
+
+2. 核对 **移动 3 份、新建 1 份、跳过 1 份**。取消勾选一篇，检查索引链接同步减少。点「取消」或关闭预览都不会改动工作区文件。
+3. 再发一次，保留三篇并点「确认执行」。笔记会打开 `学习/计算机网络/复习索引.md`。点击三个标题可逐篇查看原文。
+4. 刷新或重启，点「撤销本次归档」并确认。三份笔记回到收件箱，未修改的索引被移除，购物清单一直保留。试着先编辑并保存索引，再撤销，应用会列出冲突并保留文件。
+
+![Nexus OS 浏览器预览，左侧文件窗口与右侧助手](docs/screenshots/browser-desktop.png)
+
+[查看改动预览](docs/screenshots/browser-preview.png) · [查看索引](docs/screenshots/browser-index.png) · [查看撤销结果](docs/screenshots/browser-undone.png) · [查看原生 Linux 窗口](docs/screenshots/native-linux-desktop.png)
+
+## 如何使用
+
+| 入口 | 可做的事 |
+| --- | --- |
+| 文件 | 展开目录、搜索、排序、多选、新建、重命名、移动。点击文件名打开，勾选复选框可交给助手 |
+| 笔记 | 编辑 UTF-8 文本、预览 Markdown、跳转相对链接。`Ctrl / Cmd + S` 写入文件，本地草稿单独保存 |
+| 助手 | 切换会话、移除上下文标签、停止生成、核对预览。离线尝试「查找 DNS」「打开 TCP.md」「查看任务」「撤销上次归档」 |
+| 任务中心 | 展开操作记录查看来源、目标、开始与结束时间、错误，按状态筛选，处理撤销和待恢复任务 |
+| 设置 | 切换主题、减少动效、设置区域格式和文本大小上限，管理授权、模型、隐私、偏好和示例 |
+| 启动器 | 打开工作流、代码工作台和应用中心。已启用的插件也在这里打开 |
+
+标题栏可以拖动、双击最大化、拖到左右边缘贴靠。底部 Dock 恢复窗口。命令面板支持方向键和回车，`Esc` 关闭浮层。窄屏下用 Dock 切换应用。
+
+### 再试五个场景
+
+- **记忆**　在助手输入「复习资料统一使用 Markdown，每条知识点附一道自测题」，点书签按钮保存。新建会话生成索引，可以选「本次忽略偏好」。设置中可编辑、禁用或删除。
+- **协作**　勾选三篇笔记，发送「把这三份笔记整理成 5 道自测题，答案和来源单独保存」。四个离线规则角色负责规划、读取、编写和核对，确认前可检查两份草稿。
+- **工作流**　选择 Markdown 笔记，打开「整理每周学习笔记」模板。调整参数并保存，先试运行，再执行并确认。当前支持单链有类型节点，不含定时触发。
+- **代码工作台**　勾选三份笔记，生成字数统计模板或让已配置模型生成程序，单独点击「复制所选 3 份」，核对输入再运行。代码在独立 Worker 内的 QuickJS WebAssembly 中执行。运行时间上限 1 秒，堆上限 16 MiB，标准输出与错误各限 16 Ki 字符。保存 `.js` 文件需确认。
+- **应用中心**　检查权限后安装、启用「专注计时器」或「笔记字数统计」。禁用会同时关闭入口和工具调用。卸载保留工作区文档。
+
+## 安装与构建
+
+- 前端开发使用 Node.js `24.22.3`、pnpm `11.25.0`。缺少 pnpm 可执行 `npm install -g pnpm@11.25.0`。仓库固定了 `pnpm-lock.yaml` 和 `src-tauri/Cargo.lock`。
+- 桌面开发使用 Rust `1.92.0` 或更新的兼容稳定版、Tauri 2 和平台 WebView。通过 rustup 安装 Rust，执行 `rustup toolchain install 1.92.0`，按需用 `rustup override set 1.92.0` 为当前目录选择工具链。
+- **Windows** 安装 Visual Studio 2022 Build Tools，选「使用 C++ 的桌面开发」和 Windows SDK，确保已安装 WebView2 Evergreen Runtime。推荐 `x86_64-pc-windows-msvc` 工具链，打包目标 NSIS。
+- **macOS** 安装 Xcode 命令行工具（`xcode-select --install`），打包目标为应用和 DMG。签名与公证需自己的开发者身份。
+- **Debian / Ubuntu** 需要图形会话、GTK 3、WebKitGTK 4.1、D-Bus 开发库。Linux 测试使用 Debian 13、GTK 3.24、WebKitGTK 2.52。常用依赖可按下面安装，其他平台参考 [Tauri 环境准备](https://v2.tauri.app/start/prerequisites/)。
+
+```bash
+sudo apt update
+sudo apt install build-essential curl pkg-config file libssl-dev libdbus-1-dev \
+  libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+```
+
+| 从根目录执行 | 用途 |
+| --- | --- |
+| `pnpm install` | 安装依赖，复现锁定版本可加 `--frozen-lockfile` |
+| `pnpm dev` | 启动浏览器预览，默认监听本机 5173 |
+| `pnpm desktop:dev` | 启动原生应用，自动在 1420 启动独立 Vite 服务 |
+| `pnpm lint`、`pnpm typecheck` | ESLint、TypeScript 严格检查 |
+| `pnpm test` | Vitest 领域与浏览器适配器测试 |
+| `pnpm test:e2e` | Playwright 驱动 Chromium，使用独立的 5174 端口 |
+| `pnpm test:native` | Rust 协议与真实临时目录测试，不需要桌面图形服务 |
+| `pnpm build` | 类型检查并生成 `dist/`，可用 `pnpm exec vite preview` 本地查看 |
+| `pnpm desktop:build` | 为当前系统编译和打包，产物位于 `src-tauri/target/release/bundle/` |
+
+运行端到端测试前执行 `pnpm exec playwright install chromium`，也可用 `CHROMIUM_PATH` 指定可执行文件。Linux 会优先使用已有的 `/usr/bin/chromium`。本项目测试使用 Chromium 156。桌面与浏览器开发服务器应在两个终端启动。
+
+## 模型与隐私
+
+初始模式为**离线规则**。它根据用户问题、选择、路径和实际正文解析任务，不要求网络。浏览器不提供密钥输入或宿主目录访问。桌面版在设置中选择一种提供方，先测试连接，选择或填写模型名，再应用为默认模型。参见[无密钥配置示例](docs/model-config.example.json)，这些字段通过设置界面填写。
+
+| 提供方 | 连接与协议 |
+| --- | --- |
+| 本地 Ollama | 先自行启动并准备模型，填写如 `http://127.0.0.1:11434` 的回环地址。使用 `GET /api/tags` 和 `POST /api/chat`，按行读取 NDJSON |
+| OpenAI 兼容服务 | 填写包含版本的 HTTPS 根地址，例如 `https://api.openai.com/v1`。使用 `GET /models`、`POST /chat/completions`，读取 SSE。结构化计划需要服务支持 JSON 对象输出 |
+
+接口参考 [Ollama API](https://github.com/ollama/ollama/blob/main/docs/api.md)、[OpenAI 兼容聊天接口](https://github.com/openai/openai-python/blob/main/src/openai/resources/chat/completions/completions.py) 和 [模型列表](https://github.com/openai/openai-python/blob/main/src/openai/resources/models.py)。仓库用本地测试服务器验证协议。真实模型需用户按需配置。
+
+- 服务只在用户发起连接测试或请求时访问。选择文件后，每次均可选仅提问、提供名称与相对路径，或提供正文或选区。若使用模型规划移动，须允许提供所选路径。文件发送与写入分别确认。不会自动切换到云端。
+- 密钥只在桌面设置的专用输入框填写。默认在当前进程内保留，可选系统凭据库，无法保存时回退到进程内存。不要把密钥放入地址、问题、配置或工作区。
+- 桌面示例位于应用数据目录 `studio.nexus.desktop` 内。外部工作区须在设置中显式授权，撤回授权会清除该工作区的本地记录并保留原目录。浏览器数据按站点隔离，清理站点存储会删除沙盒。桌面和浏览器只在首次初始化时写入样例。
+- 会话、草稿和操作记录在本地持久化，可能包含你输入或生成的内容。请仅授权可信且必要的工作目录，重要文件另做备份。
+
+## 常见问题
+
+- **看不到原来的示例**　请检查当前工作区和浏览器地址。需要从头演示时，在示例工作区的设置中点「重建示例工作区」并确认。此操作会重置示例对应的记录。
+- **预览已失效或文件同名**　检查提示的路径，重新生成预览或更改名称。保存冲突可以另存为。撤销遇到用户修改、源位置占用或目标移走会保留现有文件。
+- **模型连接失败**　检查服务根地址、模型名称、凭据、限流和超时。本机连接只用回环地址，云端须 HTTPS。可主动切回离线规则。
+- **环境缺少 GTK 或显示服务**　仍可运行浏览器预览和 `pnpm test:native`。原生开发需要图形会话与完整 WebKitGTK 运行库。
+- **文件未显示或读入失败**　禁止越界路径、软链接、目录联接和特殊文件。文本默认上限 512 KiB，可在设置中调至 2 MiB。单个目录最多列出 2,000 项，单次计划最多 50 项变更。
+
+[开发与验证进度](docs/PROGRESS.md) · [运行截图](docs/screenshots)

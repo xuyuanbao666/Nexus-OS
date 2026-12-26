@@ -1,0 +1,20 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "focus",
+    "name": "专注计时器",
+    "version": "1.0.0",
+    "description": "设置一段不被打扰的时间。切换窗口后计时继续，到时在桌面内提醒。",
+    "permissions": ["timer"],
+    "tools": ["timer.countdown"]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "stats",
+    "name": "笔记字数统计",
+    "version": "1.0.0",
+    "description": "统计你勾选的文本文件中不含空白的字符数和行数，结果仅在此窗口显示。",
+    "permissions": ["readSelected"],
+    "tools": ["files.readText", "notes.count"]
+  }
+]

@@ -1,0 +1,6 @@
+{
+  "identifier": "main-desktop",
+  "description": "Only local UI events and close handling",
+  "windows": ["main"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten", "core:window:allow-destroy"]
+}

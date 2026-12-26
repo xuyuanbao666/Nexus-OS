@@ -1,0 +1,489 @@
+.wallpaper {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+[data-theme='light'] .wallpaper,
+.system-light .wallpaper {
+  filter: invert(0.8) hue-rotate(175deg) saturate(0.8) brightness(1.23);
+}
+.top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 21px;
+  height: 36px;
+  font-size: 13px;
+  background: var(--glass);
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(18px);
+  z-index: 40;
+}
+.top button {
+  height: 28px;
+  gap: 7px;
+  white-space: nowrap;
+}
+.top .lucide {
+  width: 15px;
+  height: 15px;
+}
+.top .brand {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: 0.15px;
+  gap: 9px;
+}
+.brand img {
+  width: 22px;
+  height: 22px;
+}
+.active-app {
+  padding-right: 17px;
+  border-right: 1px solid var(--edge);
+  font-weight: 500;
+}
+.workspace,
+.mode,
+.sandbox,
+.cmd {
+  color: var(--muted);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.workspace {
+  max-width: 195px;
+  overflow: hidden;
+}
+.workspace .lucide:last-child {
+  width: 12px;
+}
+.sandbox {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.top time {
+  display: flex;
+  gap: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.top kbd {
+  font: 12px/1.4 inherit;
+  font-family: inherit;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+.dot,
+.top i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--strong);
+  display: inline-block;
+  flex: none;
+}
+.top i {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
+.window {
+  position: absolute;
+  border-radius: 15px;
+  border: 1px solid var(--edge);
+  background: var(--bg);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  animation: enter 0.18s ease-out;
+  transition:
+    box-shadow 0.16s,
+    border-color 0.16s;
+}
+.window.focused {
+  border-color: color-mix(in srgb, var(--accent) 29%, var(--edge));
+  box-shadow:
+    var(--shadow),
+    0 0 0 1px #77e4cf0e;
+}
+.titlebar {
+  height: 44px;
+  flex: none;
+  background: var(--head);
+  display: flex;
+  align-items: center;
+  border-radius: 14px 14px 0 0;
+  padding: 0 8px 0 17px;
+  gap: 3px;
+  touch-action: none;
+  border-bottom: 1px solid var(--line);
+  cursor: grab;
+}
+.titlebar .title,
+.title-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.titlebar .title svg {
+  width: 18px;
+  height: 18px;
+  color: var(--blue);
+}
+.titlebar .title strong {
+  font-weight: 550;
+  font-size: 14px;
+}
+.win-assistant .title svg {
+  color: var(--accent);
+}
+.titlebar > .icon-btn,
+.snap-menu > .icon-btn {
+  width: 29px;
+  height: 27px;
+}
+.titlebar .icon-btn svg {
+  width: 15px;
+  height: 15px;
+}
+.snap-menu {
+  position: relative;
+}
+.snap-menu > .icon-btn svg {
+  width: 13px;
+  height: 13px;
+}
+.snap-options {
+  display: none;
+  right: -30px;
+  top: 27px;
+}
+.snap-menu:hover .snap-options,
+.snap-menu:focus-within .snap-options,
+.snap-options.shown {
+  display: flex;
+}
+.snap-menu:has(> .icon-btn:focus:not(:focus-visible)):not(:hover) .snap-options:not(.shown) {
+  display: none;
+}
+.titlebar .close:hover {
+  background: #bf434b;
+  color: #fff;
+}
+.snap {
+  position: absolute;
+  border: 2px solid var(--accent);
+  background: var(--tint);
+  border-radius: 15px;
+  z-index: 1;
+}
+.dragging,
+.dragging * {
+  cursor: grabbing;
+  transition: none !important;
+}
+.app-body {
+  flex: 1;
+  min-height: 0;
+  border-radius: 0 0 14px 14px;
+  overflow: hidden;
+  container-type: inline-size;
+}
+.handle {
+  position: absolute;
+  z-index: 20;
+  touch-action: none;
+}
+.handle.n,
+.handle.s {
+  left: 9px;
+  right: 9px;
+  height: 8px;
+  cursor: ns-resize;
+}
+.handle.e,
+.handle.w {
+  top: 10px;
+  bottom: 10px;
+  width: 8px;
+  cursor: ew-resize;
+}
+.handle.n {
+  top: -4px;
+}
+.handle.s {
+  bottom: -4px;
+}
+.handle.e {
+  right: -4px;
+}
+.handle.w {
+  left: -4px;
+}
+.handle.ne,
+.handle.nw,
+.handle.se,
+.handle.sw {
+  width: 17px;
+  height: 17px;
+  cursor: nwse-resize;
+}
+.handle.ne,
+.handle.sw {
+  cursor: nesw-resize;
+}
+.ne,
+.nw {
+  top: -4px;
+}
+.sw,
+.se {
+  bottom: -4px;
+}
+.ne,
+.se {
+  right: -4px;
+}
+.nw,
+.sw {
+  left: -4px;
+}
+.dock {
+  position: absolute;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 66px;
+  padding: 0 15px 3px;
+  background: color-mix(in srgb, var(--head) 75%, transparent);
+  backdrop-filter: blur(24px);
+  border: 1px solid var(--edge);
+  box-shadow:
+    0 12px 42px #0004,
+    inset 0 1px 0 #ffffff0c;
+  border-radius: 21px;
+  z-index: 40;
+}
+.dock > div {
+  height: 33px;
+  width: 1px;
+  background: var(--edge);
+}
+.dock > button {
+  position: relative;
+  width: 44px;
+  height: 48px;
+  transition: transform 0.16s;
+}
+.dock > button:hover,
+.dock > button:focus-visible {
+  transform: translateY(-5px);
+  background: none;
+}
+.dock i {
+  position: absolute;
+  bottom: -5px;
+  background: var(--muted);
+  width: 4px;
+  height: 4px;
+  border-radius: 6px;
+}
+.dock .current i {
+  background: var(--accent);
+  width: 13px;
+}
+.tooltip {
+  position: absolute;
+  bottom: calc(100% + 11px);
+  pointer-events: none;
+  white-space: nowrap;
+  background: var(--bg);
+  border: 1px solid var(--edge);
+  padding: 4px 8px;
+  border-radius: 7px;
+  font-size: 12px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.dock > button:is(:hover, :focus-visible) .tooltip {
+  opacity: 1;
+}
+.app-icon {
+  width: 42px;
+  height: 42px;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 12px;
+  color: #fff;
+  background: linear-gradient(155deg, #4e637b, #202b40);
+  box-shadow:
+    inset 0 1px 2px #ffffff55,
+    0 2px 4px #0003;
+}
+.app-icon > .lucide {
+  width: 68%;
+  height: 68%;
+  stroke-width: 2;
+}
+.app-icon.files {
+  background: none;
+  box-shadow: none;
+  width: 45px;
+  height: 45px;
+  filter: drop-shadow(0 2px 4px #0003);
+}
+.app-icon.notes {
+  background: linear-gradient(#ffd260 0 25%, #fcf8ed 25% 100%);
+  color: #9f6a1e;
+}
+.app-icon.notes svg {
+  width: 54%;
+  margin-top: 7px;
+}
+.app-icon.assistant {
+  background: linear-gradient(140deg, #114951, #092f44);
+  color: var(--strong);
+  box-shadow:
+    inset 0 1px 2px #69f6e990,
+    0 2px 5px #0003;
+}
+.app-icon.tasks {
+  background: linear-gradient(140deg, #b7a2ff, #6654e5);
+}
+.app-icon.settings {
+  background: linear-gradient(140deg, #c7d6e8, #667992);
+  color: #263950;
+}
+.launcher-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 10px;
+}
+.launcher-grid button {
+  flex-direction: column;
+  padding: 10px;
+  gap: 10px;
+}
+.command-list {
+  max-height: 55vh;
+}
+.command-list button {
+  width: 100%;
+  padding: 10px;
+  text-align: left;
+  gap: 10px;
+}
+.command-list svg {
+  width: 16px;
+  height: 16px;
+}
+.toast {
+  position: absolute;
+  bottom: 98px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--head);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--edge);
+  border-radius: 11px;
+  padding: 12px 18px;
+  z-index: 60;
+  max-width: calc(100vw - 24px);
+  width: max-content;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+@media (max-width: 959px) {
+  .top {
+    gap: 10px;
+    padding: 0 12px;
+    height: 34px;
+  }
+  .top .active-app,
+  .top .mode,
+  .top time span,
+  .top .workspace {
+    display: none;
+  }
+  .window {
+    border-radius: 12px;
+  }
+  .titlebar {
+    cursor: default;
+    height: 40px;
+  }
+  .dock {
+    height: 58px;
+    bottom: 10px;
+    gap: clamp(4px, 2vw, 12px);
+    padding: 0 10px 3px;
+    border-radius: 18px;
+    max-width: calc(100vw - 8px);
+  }
+  .dock > button {
+    width: min(11vw, 41px);
+    height: 40px;
+  }
+  .dock .app-icon {
+    width: min(10vw, 37px);
+    height: min(10vw, 37px);
+    border-radius: 10px;
+  }
+  .dock .app-icon.assistant svg {
+    width: 100%;
+  }
+  .dock > div {
+    flex: none;
+  }
+  .dock .tooltip {
+    display: none;
+  }
+  .toast {
+    bottom: 76px;
+  }
+}
+@media (max-width: 590px) {
+  .top .brand {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .brand img {
+    width: 17px;
+  }
+  .top .cmd kbd,
+  .top .sandbox svg {
+    display: none;
+  }
+  .top .sandbox {
+    font-size: 11px;
+    position: static;
+    transform: none;
+  }
+  .top time {
+    font-size: 12px;
+  }
+  .top .icon-btn {
+    width: 20px;
+  }
+  .top {
+    gap: 7px;
+  }
+}
+@media (max-width: 365px) {
+  .top time {
+    display: none;
+  }
+}
