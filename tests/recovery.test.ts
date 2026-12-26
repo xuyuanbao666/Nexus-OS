@@ -94,3 +94,42 @@ test('T07 收到步骤开始事件后取消，当前步骤不落盘', async () =
   expect(stopped.logs.filter((l) => l.completed)).toHaveLength(2)
   expect(await api.list('收件箱')).toHaveLength(4)
 })
+
+test('T07 最后一步后外部更改结果，保留更改并明确进入恢复状态', async () => {
+  const { api, db, proposal } = await fixture()
+  const task = await api.plan(proposal)
+  const path = '学习/计算机网络/复习索引.md'
+  let injected = false
+  api.onTask((t) => {
+    if (!injected && t.status === 'running' && t.logs[3]?.completed) {
+      injected = true
+      const tx = db.transaction(['nodes', 'bodies'], 'readwrite')
+      const nodes = tx.objectStore('nodes')
+      void nodes.get(path).then((f) => nodes.put({ ...f, version: uid() }))
+      void tx.objectStore('bodies').put('用户改动', path)
+    }
+  })
+  const result = await api.transition(task, 'execute')
+  expect(injected).toBe(true)
+  expect(result.status).toBe('recovery')
+  expect(result.error).toContain(path)
+  expect((await api.read(path, 4096)).text).toBe('用户改动')
+  expect((await api.transition(result, 'recover')).status).toBe('recovery')
+  expect((await api.read(path, 4096)).text).toBe('用户改动')
+  db.close()
+})
+
+test('T07 在最后一次进度通知中停止，未报告完成，全部补偿', async () => {
+  const { api, db, proposal } = await fixture()
+  const task = await api.plan(proposal)
+  const before = await api.list('收件箱')
+  api.onTask((t) => {
+    if (t.status === 'running' && t.logs[3]?.completed) void api.stop(t.id)
+  })
+  const result = await api.transition(task, 'execute')
+  expect(result.status).toBe('cancelled')
+  expect(result.logs.filter((l) => l.restored)).toHaveLength(4)
+  expect(await api.list('收件箱')).toEqual(before)
+  expect(await api.list('学习/计算机网络')).toHaveLength(0)
+  db.close()
+})

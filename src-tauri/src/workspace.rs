@@ -8,6 +8,7 @@ use cap_std::{
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
+    collections::HashSet,
     io::{ErrorKind, Read, Write},
     path::{Path, PathBuf},
     time::UNIX_EPOCH,
@@ -51,6 +52,24 @@ fn id(m: &Metadata) -> String {
         format!("{}", m.creation_time())
     }
 }
+// Windows can reuse creation times when a path is recreated. Bind directory
+// grants and undo records to the volume and file index of the open handle.
+fn directory_id(dir: &Dir) -> Result<String> {
+    #[cfg(windows)]
+    {
+        let info = winapi_util::file::information(dir.try_clone()?.into_std_file())?;
+        Ok(format!(
+            "{}-{}-{}",
+            info.volume_serial_number(),
+            info.file_index(),
+            dir.dir_metadata()?.creation_time()
+        ))
+    }
+    #[cfg(unix)]
+    {
+        Ok(id(&dir.dir_metadata()?))
+    }
+}
 fn check(m: &Metadata, path: &str) -> Result<()> {
     ensure!(
         !m.is_symlink() && (m.is_file() || m.is_dir()),
@@ -89,7 +108,7 @@ impl Root {
         let location = root.canonicalize().context("授权目录不可用，请重新选择")?;
         ensure!(location == root, "工作区位置已变化，请重新授权");
         let dir = Dir::open_ambient_dir(&location, ambient_authority())?;
-        let identity = id(&dir.dir_metadata()?);
+        let identity = directory_id(&dir)?;
         Ok(Self {
             dir,
             location,
@@ -106,7 +125,7 @@ impl Root {
             .context("工作区不可用，请重新授权")?;
         ensure!(
             path == self.location
-                && id(&Dir::open_ambient_dir(path, ambient_authority())?.dir_metadata()?)
+                && directory_id(&Dir::open_ambient_dir(path, ambient_authority())?)?
                     == self.identity,
             "工作区路径已更换"
         );
@@ -148,7 +167,12 @@ impl Root {
             .with_context(|| format!("{path} 不存在或已移动"))
     }
     pub fn identity(&self, path: &str) -> Result<String> {
-        Ok(id(&self.metadata(path)?))
+        let meta = self.metadata(path)?;
+        if meta.is_dir() {
+            directory_id(&self.dir.open_dir(path)?)
+        } else {
+            Ok(id(&meta))
+        }
     }
     pub fn exists(&self, path: &str) -> Result<bool> {
         Ok(self.inspect(path)?.is_some())
@@ -171,6 +195,20 @@ impl Root {
             )
         );
         Ok(())
+    }
+    // Unlike a UI listing, undo must also account for unrepresentable names,
+    // blocked links and any other entry that must never be touched.
+    pub(crate) fn only_owned_children(&self, folder: &str, owned: &HashSet<&str>) -> Result<bool> {
+        self.require_dir(folder)?;
+        for entry in self.dir.open_dir(folder)?.entries()? {
+            let Ok(name) = entry?.file_name().into_string() else {
+                return Ok(false);
+            };
+            if !owned.contains(format!("{folder}/{name}").as_str()) {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
     pub fn list(&self, folder: &str) -> Result<Vec<DocumentRef>> {
         self.require_dir(folder)?;
@@ -212,6 +250,16 @@ impl Root {
             info.version == describe(path, &f.metadata()?)?.version,
             "{path} 已变化"
         );
+        #[cfg(windows)]
+        let handle_id = {
+            let details = winapi_util::file::information(f.try_clone()?.into_std())?;
+            ensure!(details.number_of_links() == 1, "拒绝多重硬链接：{path}");
+            format!(
+                "{}-{}",
+                details.volume_serial_number(),
+                details.file_index()
+            )
+        };
         let mut buf = Vec::new();
         f.take(limit as u64 + 1).read_to_end(&mut buf)?;
         ensure!(
@@ -220,6 +268,8 @@ impl Root {
         );
         info.version
             .push_str(&format!(":{:x}", Sha256::digest(&buf)));
+        #[cfg(windows)]
+        info.version.push_str(&format!(":{handle_id}"));
         Ok((info, buf))
     }
     pub fn read(&self, path: &str, limit: usize) -> Result<Document> {
@@ -236,6 +286,8 @@ impl Root {
         // This bounded walk runs only for an explicitly chosen move/undo, never on list.
         let mut pending = vec![path.to_owned()];
         let mut tree = std::collections::BTreeMap::new();
+        #[cfg(windows)]
+        tree.insert(String::new(), self.identity(path)?);
         let mut remaining = 32 * 1024 * 1024_u64;
         let before = describe(path, &m)?.version;
         while let Some(folder) = pending.pop() {

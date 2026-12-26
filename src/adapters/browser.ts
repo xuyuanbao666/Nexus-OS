@@ -106,7 +106,7 @@ async function apply(tx: Tx, op: Operation) {
   await touchParents(tx, op.target)
   return node.version
 }
-async function reverse(tx: Tx, task: Task) {
+async function checkResults(tx: Tx, task: Task) {
   const nodes = tx.objectStore('nodes')
   const logs = task.logs.filter((l) => l.completed && !l.restored).reverse()
   const owned = new Set(logs.map((l) => task.proposal.steps[l.index].target))
@@ -128,6 +128,11 @@ async function reverse(tx: Tx, task: Task) {
       errors.push(parent(op.source) + ' 目录已移动')
   }
   if (errors.length) throw new WorkspaceError('UNDO_CONFLICT', '需人工处理：' + errors.join('；'))
+  return logs
+}
+async function reverse(tx: Tx, task: Task) {
+  const nodes = tx.objectStore('nodes')
+  const logs = await checkResults(tx, task)
   for (const log of logs) {
     const op = task.proposal.steps[log.index]
     if (op.kind === 'move') {
@@ -393,7 +398,17 @@ export class Browser implements WorkspaceAPI {
             Object.assign(t.logs[index], { completed: Date.now(), after })
           })
         }
-        return await this.record(key, async (t) => {
+        return await this.record(key, async (t, tx) => {
+          if (this.stopped.has(key.id)) throw Error('用户停止了任务')
+          await checkResults(tx, t)
+          const guards = t.proposal.guards.filter(
+            (g) =>
+              !t.proposal.steps.some(
+                (op) =>
+                  op.kind === 'move' && (op.source === g.path || g.path.startsWith(op.source + '/')),
+              ),
+          )
+          await preflight(tx, { steps: [], guards })
           t.status = 'done'
         })
       } catch (e) {

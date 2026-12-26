@@ -68,3 +68,9 @@
 - 30 项 Vitest、16 项 Rust、类型、lint 和 Clippy 通过。覆盖 OpenAI 兼容服务的断流、空回复、非法 JSON、缺少字段、超时、权限和限流。普通问答允许手动引用同一服务的上轮问答。只有当前会话的短问答可用，带附件、任务和失败消息不作为候选。
 - 在 Linux Tauri 开发窗口连接 tests/fixtures/ollama.py。依次发送普通问题、经同意附上轮问答、选择三份笔记后仅发送问题、改为只同意发送名称和相对路径。服务记录为 2、4、2、2 条协议消息，路径数为 0、0、0、3，正文数均为 0。见 [脱敏记录](evidence/native-model-fixture.txt)、[引用同意](screenshots/native-linux-history-consent.png)、[路径同意](screenshots/native-linux-names-consent.png)。
 - 测试服务根据所获路径返回结构化建议。真实界面显示[本地生成的预览](screenshots/native-linux-fixture-plan.png)，确认前四个文件原位保留。确认后检查磁盘三篇笔记和三条相对链接，撤销后逐个文件与样例 JSON 比对一致。真实模型生成质量仍未验证。
+
+### M6 · 结果复核与目录撤销
+
+- 双端在报告完成前复核已写入项目和只读依赖。模拟在最后一步后改动输出，结果为待恢复并保留用户内容。模拟执行期间修改只读来源，生成的过期索引已回滚。第三方新增的不可显示条目也会阻止整批撤销。临时目录中的外部硬链接被拒绝。
+- Windows 目录身份和文件读取加入基于句柄的卷号、文件索引和链接数检查。已在 Linux 运行 Windows GNU 目标的 cargo check --release --all-targets，通过编译检查。Windows 文件系统行为待真实宿主实测。
+- 32 项 Vitest、20 项本机 Rust 测试、lint、类型、Clippy 检查通过。下一步导出并交叉核对 T03 的四组清单，完成最终回归。

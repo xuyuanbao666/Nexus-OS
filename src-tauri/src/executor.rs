@@ -217,9 +217,10 @@ impl Engine {
             let expected = log.after.as_ref().context("操作缺少完成记录")?;
             if matches!(op, Operation::Mkdir { .. }) {
                 if self.root.identity(target).as_ref().ok() != Some(expected)
-                    || self.root.list(target).map_or(true, |items| {
-                        items.iter().any(|item| !owned.contains(item.path.as_str()))
-                    })
+                    || !self
+                        .root
+                        .only_owned_children(target, &owned)
+                        .unwrap_or(false)
                 {
                     conflicts.push(format!("{target} 已变更或包含其他内容"))
                 }
@@ -235,6 +236,20 @@ impl Engine {
             }
         }
         ensure!(conflicts.is_empty(), "需人工处理：{}", conflicts.join("；"));
+        Ok(())
+    }
+    fn verify_result(&self, task: &Task) -> Result<()> {
+        // Each step was checked at write time. Recheck earlier results and
+        // read-only inputs in case another process edited them during the job.
+        self.undo_check(task)?;
+        for guard in &task.proposal.guards {
+            let moved = task.proposal.steps.iter().any(|op| matches!(op,
+                Operation::Move { source, .. } if guard.path == *source || guard.path.starts_with(&format!("{source}/"))
+            ));
+            if !moved {
+                self.root.require_version(&guard.path, &guard.version)?;
+            }
+        }
         Ok(())
     }
     fn rollback(&self, t: &mut Task, emit: &mut Emit) -> Result<()> {
@@ -334,7 +349,10 @@ impl Engine {
                         t.logs[i].completed = Some(now());
                         self.event(&mut t, &mut emit)?;
                     }
-                    Ok(())
+                    if cancel() {
+                        bail!("用户已停止任务")
+                    }
+                    self.verify_result(&t)
                 })();
                 if let Err(err) = run {
                     if let Some(last) = t.logs.last_mut().filter(|l| l.completed.is_none()) {
