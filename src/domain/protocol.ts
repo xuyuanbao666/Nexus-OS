@@ -1,3 +1,4 @@
+import { WorkspaceError, code, type ErrorCode } from './errors'
 import { z } from 'zod'
 import { byteLength, parent, validPath } from './files'
 
@@ -134,7 +135,58 @@ export type Task = Ticket & {
   created: number
   updated: number
   logs: OperationLog[]
+  errorCode?: ErrorCode
   error?: string
+}
+// Rust Option values arrive as null. Browser rows omit those fields.
+const optTime = z
+  .number()
+  .int()
+  .nonnegative()
+  .nullish()
+  .transform((v) => v ?? undefined)
+const optText = z
+  .string()
+  .nullish()
+  .transform((v) => v ?? undefined)
+const taskPayload = z
+  .strictObject({
+    id: str,
+    epoch: str,
+    workspace: str,
+    version: z.int().positive(),
+    proposal,
+    status: z.enum(Object.keys(statusLabels) as [Status, ...Status[]]),
+    created: z.int().nonnegative(),
+    updated: z.int().nonnegative(),
+    logs: z
+      .array(
+        z.strictObject({
+          index: z.int().nonnegative(),
+          started: z.int().nonnegative(),
+          completed: optTime,
+          restored: optTime,
+          after: optText,
+          error: optText,
+        }),
+      )
+      .max(50),
+    error: optText,
+    errorCode: code.optional(),
+  })
+  .refine((t) =>
+    t.logs.every(
+      (log, i) =>
+        log.index === i &&
+        i < t.proposal.steps.length &&
+        (!log.completed || !!log.after) &&
+        (!log.restored || !!log.completed),
+    ),
+  )
+export function readTask(value: unknown): Task {
+  const result = taskPayload.safeParse(value)
+  if (!result.success) throw new WorkspaceError('IO', '任务数据或日志格式无效，已拒绝载入')
+  return result.data
 }
 export type Command = 'execute' | 'cancel' | 'undo' | 'recover'
 export function makeProposal(
@@ -155,17 +207,23 @@ export function validate(p: unknown) {
   let bytes = 0
   for (const op of input.steps) {
     validPath(op.target)
-    if (targets.has(op.target) || sources.has(op.target)) throw Error('重复或冲突的目标：' + op.target)
-    if (targets.has(parent(op.target)) && !dirs.has(parent(op.target)))
-      throw Error('无效父目录：' + op.target)
+    const target = op.target.toLowerCase()
+    if (targets.has(target) || sources.has(target)) throw Error('重复或冲突的目标：' + op.target)
+    if (targets.has(parent(target)) && !dirs.has(parent(target))) throw Error('无效父目录：' + op.target)
     if (op.kind === 'move') {
       validPath(op.source)
-      if (sources.has(op.source) || targets.has(op.source) || op.target.startsWith(op.source + '/'))
+      const source = op.source.toLowerCase()
+      if (
+        sources.has(source) ||
+        targets.has(source) ||
+        target === source ||
+        target.startsWith(source + '/')
+      )
         throw Error('移动路径冲突：' + op.source)
-      sources.add(op.source)
-    } else if (op.kind === 'mkdir') dirs.add(op.target)
+      sources.add(source)
+    } else if (op.kind === 'mkdir') dirs.add(target)
     else bytes += byteLength(op.text)
-    targets.add(op.target)
+    targets.add(target)
   }
   if (bytes > tools['files.createText'].limit) throw Error('单次生成内容不能超过 2 MiB')
   for (const path of [...sources, ...targets])
@@ -188,5 +246,5 @@ export function checkTicket(
     key.epoch !== ws.epoch ||
     task.version !== key.version
   )
-    throw Error('确认已失效，请重新生成预览')
+    throw new WorkspaceError('STALE_TICKET', '确认已失效，请重新生成预览')
 }

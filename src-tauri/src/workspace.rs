@@ -1,3 +1,4 @@
+use crate::fault::{Code, Fault};
 use crate::policy::{parent, validate_path, MAX_BYTES, MAX_ITEMS};
 use anyhow::{bail, ensure, Context, Result};
 use cap_std::{
@@ -161,7 +162,14 @@ impl Root {
         Ok(())
     }
     pub fn vacant(&self, path: &str) -> Result<()> {
-        ensure!(!self.exists(path)?, "{path} 已存在，请改名或选择其他目录");
+        ensure!(
+            !self.exists(path)?,
+            Fault::file(
+                Code::Occupied,
+                path,
+                format!("{path} 已存在，请改名或选择其他目录")
+            )
+        );
         Ok(())
     }
     pub fn list(&self, folder: &str) -> Result<Vec<DocumentRef>> {
@@ -269,7 +277,11 @@ impl Root {
         let version = self.version(path)?;
         ensure!(
             expected == version || Some(expected) == version.split(':').next(),
-            "{path} 已变化，请重新生成预览"
+            Fault::file(
+                Code::Changed,
+                path,
+                format!("{path} 已变化，请重新生成预览")
+            )
         );
         Ok(version)
     }

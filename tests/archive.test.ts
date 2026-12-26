@@ -55,6 +55,7 @@ test('T06 占用目标、伪造授权、双击确认', async () => {
   await api.transition(conflict, 'execute')
   const refused = await api.transition(plan, 'execute')
   expect(refused.status).toBe('failed')
+  expect(refused.errorCode).toBe('OCCUPIED')
   expect(refused.error).toContain('复习索引.md')
   expect(await api.list('收件箱')).toHaveLength(4)
   await api.transition(conflict, 'undo')

@@ -1,3 +1,4 @@
+pub mod fault;
 pub mod policy;
 pub mod workspace;
 

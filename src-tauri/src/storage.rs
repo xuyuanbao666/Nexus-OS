@@ -1,3 +1,4 @@
+use crate::fault::{Code, Fault};
 use crate::{
     executor::{Status, Task},
     workspace::{Root, Workspace},
@@ -197,7 +198,10 @@ impl Engine {
         self.select("sample")
     }
     pub fn require_scope(&self, epoch: &str) -> Result<()> {
-        ensure!(self.workspace.epoch == epoch, "工作区已切换或授权失效");
+        ensure!(
+            self.workspace.epoch == epoch,
+            Fault::new(Code::Scope, "工作区已切换或授权失效")
+        );
         Ok(())
     }
     pub fn get(&self, key: &str) -> Result<Option<Value>> {
@@ -263,6 +267,7 @@ impl Engine {
         for mut t in self.tasks()? {
             if matches!(t.status, Status::Queued | Status::Running | Status::Undoing) {
                 t.status = Status::Recovery;
+                t.error_code = Some(Code::Interrupted);
                 t.error = Some(self.inspect_interruption(&t)?);
                 self.persist(&t)?;
             }

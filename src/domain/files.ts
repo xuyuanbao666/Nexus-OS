@@ -47,8 +47,10 @@ export function validPath(path: string, root = false) {
           p.endsWith('.') ||
           byteLength(p) > 240 ||
           /[\\:*?"<>|]/.test(p) ||
-          [...p].some((c) => c.charCodeAt(0) < 32) ||
-          /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(p),
+          [...p].some(
+            (c) => c.charCodeAt(0) < 32 || (c.charCodeAt(0) >= 127 && c.charCodeAt(0) <= 159),
+          ) ||
+          /^(con|conin\$|conout\$|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\.|$)/i.test(p),
       )
   )
     throw Error('无效的工作区路径：' + path)

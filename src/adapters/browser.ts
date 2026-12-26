@@ -1,3 +1,4 @@
+import { WorkspaceError } from '../domain/errors'
 import { openDB, type DBSchema, type IDBPTransaction } from 'idb'
 import sample from '../../shared/sample.json'
 import {
@@ -22,6 +23,8 @@ import type { WorkspaceAPI } from './api'
 
 interface NodeEntry extends DocumentRef {
   folder: string
+  // Birth ID survives changes to children and renames. Old rows fall back to the version.
+  origin?: string
 }
 interface NexusDB extends DBSchema {
   nodes: { key: string; value: NodeEntry; indexes: { folder: string } }
@@ -31,13 +34,15 @@ interface NexusDB extends DBSchema {
 }
 type Tx = IDBPTransaction<NexusDB, ('state' | 'nodes' | 'tasks' | 'bodies')[], 'readwrite'>
 function entry(path: string, text?: string): NodeEntry {
+  const version = uid()
   return {
+    ...(text === undefined ? { origin: version } : {}),
     path: validPath(path),
     folder: parent(path),
     kind: text === undefined ? 'dir' : 'file',
     size: byteLength(text ?? ''),
     modified: Date.now(),
-    version: uid(),
+    version,
   }
 }
 async function children(tx: Tx, path: string) {
@@ -46,6 +51,7 @@ async function children(tx: Tx, path: string) {
 async function move(tx: Tx, path: string, target: string) {
   const nodes = tx.objectStore('nodes'),
     bodies = tx.objectStore('bodies')
+  validPath(target)
   const item = await nodes.get(path)
   if (!item || (await nodes.get(target))) throw Error('路径冲突：' + target)
   if (item.kind === 'dir') {
@@ -72,11 +78,13 @@ async function preflight(tx: Tx, p: Pick<Proposal, 'steps' | 'guards'>) {
   const nodes = tx.objectStore('nodes'),
     dirs = new Set<string>()
   for (const { path, version } of p.guards)
-    if ((await nodes.get(path))?.version !== version) throw Error(path + ' 已变化或被移动')
+    if ((await nodes.get(path))?.version !== version)
+      throw new WorkspaceError('CHANGED', path + ' 已变化或被移动', path)
   for (const op of p.steps) {
     if (op.kind === 'move' && (await nodes.get(op.source))?.version !== op.version)
-      throw Error(op.source + ' 已变化或被移动')
-    if (await nodes.get(op.target)) throw Error(op.target + ' 已存在，请改名或选择其他目录')
+      throw new WorkspaceError('CHANGED', op.source + ' 已变化或被移动', op.source)
+    if (await nodes.get(op.target))
+      throw new WorkspaceError('OCCUPIED', op.target + ' 已存在，请改名或选择其他目录', op.target)
     const dir = parent(op.target)
     if (dir && !dirs.has(dir) && (await nodes.get(dir))?.kind !== 'dir')
       throw Error('目录不存在：' + dir)
@@ -108,7 +116,9 @@ async function reverse(tx: Tx, task: Task) {
     if (
       !f ||
       (op.kind === 'mkdir'
-        ? f.kind !== 'dir' || (await children(tx, op.target)).some((c) => !owned.has(c.path))
+        ? f.kind !== 'dir' ||
+          (f.origin ?? f.version) !== log.after ||
+          (await children(tx, op.target)).some((c) => !owned.has(c.path))
         : f.version !== log.after)
     )
       errors.push(op.target + ' 已更改或不在原位置')
@@ -116,7 +126,7 @@ async function reverse(tx: Tx, task: Task) {
     if (op.kind === 'move' && parent(op.source) && (await nodes.get(parent(op.source)))?.kind !== 'dir')
       errors.push(parent(op.source) + ' 目录已移动')
   }
-  if (errors.length) throw Error('需人工处理：' + errors.join('；'))
+  if (errors.length) throw new WorkspaceError('UNDO_CONFLICT', '需人工处理：' + errors.join('；'))
   for (const log of logs) {
     const op = task.proposal.steps[log.index]
     if (op.kind === 'move') {
@@ -173,7 +183,8 @@ export class Browser implements WorkspaceAPI {
     const tx = (await this.db).transaction(['state', 'nodes', 'bodies', 'tasks'], 'readwrite')
     try {
       const ws = (await tx.objectStore('state').get('workspace')) as Workspace | undefined
-      if (!init && (!ws || ws.epoch !== this.workspace.epoch)) throw Error('工作区已重置，请刷新')
+      if (!init && (!ws || ws.epoch !== this.workspace.epoch))
+        throw new WorkspaceError('SCOPE', '工作区已重置，请刷新')
       const result = await work(tx)
       await tx.done
       return result
@@ -210,6 +221,7 @@ export class Browser implements WorkspaceAPI {
           for (const t of await tasks.getAll()) {
             if (['queued', 'running', 'undoing'].includes(t.status)) {
               t.status = 'recovery'
+              t.errorCode = 'INTERRUPTED'
               t.error = '上次执行中断。请检查已完成的步骤，可撤回这些改动。'
               await tasks.put(t)
             }
@@ -254,7 +266,7 @@ export class Browser implements WorkspaceAPI {
         const nodes = tx.objectStore('nodes'),
           old = await nodes.get(validPath(path))
         if (old?.kind !== 'file' || old.version !== version)
-          throw Error(path + ' 已变化，草稿已保留。请重新打开或另存。')
+          throw new WorkspaceError('CHANGED', path + ' 已变化，草稿已保留。请重新打开或另存。', path)
         const updated = entry(path, text)
         if (updated.size > 2097152) throw Error('文件超过 2 MiB，草稿已保留')
         await nodes.put(updated)
@@ -334,10 +346,12 @@ export class Browser implements WorkspaceAPI {
             await reverse(tx, t)
             t.status = 'undone'
             delete t.error
+            delete t.errorCode
           })
         } catch (e) {
-          if (!errorText(e).includes('需人工处理')) throw e
+          if (!(e instanceof WorkspaceError && e.code === 'UNDO_CONFLICT')) throw e
           return this.record(key, async (t) => {
+            t.errorCode = e.code
             t.error = errorText(e)
           })
         }
@@ -357,6 +371,7 @@ export class Browser implements WorkspaceAPI {
             t.logs.push({ index, started: Date.now() })
           })
           await this.record(key, async (t, tx) => {
+            if (this.stopped.has(key.id)) throw Error('用户停止了任务')
             const after = await apply(tx, op)
             Object.assign(t.logs[index], { completed: Date.now(), after })
           })
@@ -371,11 +386,13 @@ export class Browser implements WorkspaceAPI {
             if (last && !last.completed) last.error = errorText(e)
             await reverse(tx, t)
             t.status = this.stopped.has(key.id) ? 'cancelled' : 'failed'
+            t.errorCode = t.status === 'cancelled' ? 'CANCELLED' : WorkspaceError.from(e).code
             t.error = errorText(e) + (t.logs.some((l) => l.restored) ? ' · 已回滚' : '')
           })
         } catch (err) {
           return this.record(key, async (t) => {
             t.status = 'recovery'
+            t.errorCode = WorkspaceError.from(err).code
             t.error = errorText(err)
           })
         }

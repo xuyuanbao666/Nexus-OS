@@ -14,7 +14,8 @@ pub(crate) struct Host {
     engine: Arc<Mutex<Engine>>,
     stops: Arc<Mutex<HashSet<String>>>,
 }
-type Reply<T> = Result<T, String>;
+use crate::fault::Fault;
+type Reply<T> = Result<T, Fault>;
 pub(crate) async fn access<T: Send + 'static>(
     state: State<'_, Host>,
     epoch: Option<String>,
@@ -24,12 +25,12 @@ pub(crate) async fn access<T: Send + 'static>(
     tauri::async_runtime::spawn_blocking(move || {
         let mut engine = mutex.lock().map_err(|_| "存储服务已中断，请重启")?;
         if let Some(token) = epoch {
-            engine.require_scope(&token).map_err(|e| e.to_string())?
+            engine.require_scope(&token).map_err(Fault::from)?
         }
-        op(&mut engine).map_err(|e| e.to_string())
+        op(&mut engine).map_err(Fault::from)
     })
     .await
-    .map_err(|_| "原生服务异常，请重启".to_owned())?
+    .map_err(|_| "原生服务异常，请重启")?
 }
 #[tauri::command]
 async fn current_workspace(state: State<'_, Host>) -> Reply<Workspace> {

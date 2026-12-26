@@ -1,3 +1,4 @@
+use crate::fault::{Code, Fault};
 use crate::{
     policy::{parent, Operation, Proposal},
     storage::{uid, Engine},
@@ -57,6 +58,8 @@ pub struct Task {
     pub updated: u64,
     pub proposal: Proposal,
     pub logs: Vec<Log>,
+    #[serde(rename = "errorCode", skip_serializing_if = "Option::is_none", default)]
+    pub error_code: Option<Code>,
     pub error: Option<String>,
 }
 impl Task {
@@ -82,7 +85,7 @@ impl Engine {
         self.require_scope(&key.epoch)?;
         ensure!(
             key.workspace == self.workspace.id && t.epoch == key.epoch && t.version == key.version,
-            "确认已失效，请重新生成预览"
+            Fault::new(Code::StaleTicket, "确认已失效，请重新生成预览")
         );
         Ok(t)
     }
@@ -132,6 +135,7 @@ impl Engine {
             updated: now(),
             proposal: p,
             logs: vec![],
+            error_code: None,
             error: None,
         };
         self.persist(&t)?;
@@ -291,14 +295,19 @@ impl Engine {
                     } else {
                         "无法自动恢复"
                     };
+                    t.error_code = Some(Code::UndoConflict);
                     t.error = Some(format!("{label} · {err}"));
                 } else {
                     t.status = Status::Undone;
+                    t.error_code = None;
                     t.error = None
                 }
             }
             Command::Execute => {
-                ensure!(t.status == Status::Pending, "此确认已使用或失效");
+                ensure!(
+                    t.status == Status::Pending,
+                    Fault::new(Code::StaleTicket, "此确认已使用或失效")
+                );
                 t.status = Status::Queued;
                 self.event(&mut t, &mut emit)?;
                 let run = (|| -> Result<()> {
@@ -338,6 +347,7 @@ impl Engine {
                         } else {
                             "需人工处理"
                         };
+                        t.error_code = Some(Code::UndoConflict);
                         t.error = Some(format!("{err} · {label}：{rollback}"));
                     } else {
                         t.status = if cancel() {
@@ -345,6 +355,11 @@ impl Engine {
                         } else {
                             Status::Failed
                         };
+                        t.error_code = Some(if t.status == Status::Cancelled {
+                            Code::Cancelled
+                        } else {
+                            err.downcast_ref::<Fault>().map_or(Code::Io, |f| f.code)
+                        });
                         t.error = Some(format!("{err} · 已停止并回滚"));
                     }
                 } else {

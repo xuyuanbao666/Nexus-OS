@@ -21,9 +21,11 @@ pub fn validate_path(path: &str) -> Result<()> {
         let reserved = matches!(
             stem.as_str(),
             "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
-        ) || (stem.len() == 4
+        ) || (stem.chars().count() == 4
             && (stem.starts_with("COM") || stem.starts_with("LPT"))
-            && stem.as_bytes()[3].is_ascii_digit());
+            && stem.ends_with([
+                '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '¹', '²', '³',
+            ]));
         if part.is_empty()
             || part.len() > 240
             || part.trim() != part

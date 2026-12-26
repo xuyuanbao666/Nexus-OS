@@ -1,10 +1,11 @@
 use crate::desktop::Host;
+use crate::fault::{Code, Fault};
 use crate::providers::{Kind, Prompt, Provider, Secret, Service};
 use crate::vault::Vault;
 use std::{collections::HashMap, sync::Mutex};
 use tauri::{ipc::Channel, State};
 use tokio_util::sync::CancellationToken;
-type Reply<T> = Result<T, String>;
+type Reply<T> = Result<T, Fault>;
 #[derive(Default)]
 pub struct Models {
     vault: std::sync::Arc<Vault>,
@@ -62,7 +63,7 @@ pub async fn model_list(
         .await?
         .models()
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| Fault::new(Code::Provider, e.to_string()))
 }
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -103,7 +104,7 @@ pub async fn model_stream(
                     .map_err(|_| anyhow::anyhow!("窗口连接已关闭"))
             })
             .await
-            .map_err(|e| e.to_string())
+            .map_err(|e| Fault::new(Code::Provider, e.to_string()))
     }
     .await;
     if let Ok(mut active) = models.active.lock() {

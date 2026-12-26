@@ -5,6 +5,10 @@ test('T01 窗口焦点、贴靠、最小化、布局和主题持久化', async (
   await p.goto('/')
   const files = p.getByRole('region', { name: '文件窗口' })
   await expect(button(p, 'DNS.md')).toBeVisible()
+  // Measure the final frame, independent of the introductory scale animation.
+  await files.evaluate(async (el) => {
+    await Promise.all(el.getAnimations().map((a) => a.finished))
+  })
   const before = (await files.boundingBox())!
   const title = files.locator('.titlebar')
   await p.mouse.move(before.x + 100, before.y + 20)

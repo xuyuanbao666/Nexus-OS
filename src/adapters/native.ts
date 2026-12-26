@@ -1,9 +1,11 @@
 import type { Prompt, Service } from '../domain/models'
+import { WorkspaceError } from '../domain/errors'
 import { Channel, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import type { DocumentData, DocumentRef, Workspace } from '../domain/files'
 import {
   ticket,
+  readTask,
   validate,
   type Command,
   type Proposal,
@@ -16,10 +18,12 @@ export class Native implements WorkspaceAPI {
   readonly native = true
   private epoch = ''
   private call<T>(cmd: string, args: Record<string, unknown> = {}) {
-    return invoke<T>(cmd, { ...args, epoch: this.epoch })
+    return invoke<T>(cmd, { ...args, epoch: this.epoch }).catch((e) => {
+      throw WorkspaceError.from(e)
+    })
   }
   async start() {
-    const workspace = await invoke<Workspace>('current_workspace')
+    const workspace = await this.call<Workspace>('current_workspace')
     this.epoch = workspace.epoch
     return workspace
   }
@@ -45,20 +49,21 @@ export class Native implements WorkspaceAPI {
     return this.call<Task>('plan_changes', {
       proposal: validate(p),
       replace: replace ? ticket(replace) : null,
-    })
+    }).then(readTask)
   }
   tasks() {
-    return this.call<Task[]>('task_list')
+    return this.call<Task[]>('task_list').then((rows) => rows.map(readTask))
   }
   transition(key: Ticket, command: Command) {
-    return this.call<Task>('task_action', { key: ticket(key), command })
+    return this.call<Task>('task_action', { key: ticket(key), command }).then(readTask)
   }
   stop(id: string) {
     return this.call<void>('stop_task', { id })
   }
   onTask(fn: (task: Task) => void) {
     const off = listen<Task>('task-update', (event) => {
-      if (event.payload.epoch === this.epoch) fn(event.payload)
+      const task = readTask(event.payload)
+      if (task.epoch === this.epoch) fn(task)
     })
     return () => {
       void off.then((f) => f())
