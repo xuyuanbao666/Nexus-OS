@@ -84,3 +84,8 @@
 
 - 运行 `CAPTURE=1 pnpm test:contract` 及默认命令复测。执行前、取消、确认、撤销四份清单分别为 7、7、8、7 个条目，浏览器和原生的所有路径与完整 SHA-256 均一致。两端分别验证取消前后的修改时间，原生包括示例根目录和所有子项。详见 [架构与扩展说明](ARCHITECTURE.md)。
 - 首次检查新脚本时 ESLint 报告 Node 控制台变量未声明，改用显式导入后 lint、类型检查、Clippy 和双端对比全部通过。
+
+### M6 · 开发版全量回归
+
+- 使用冻结锁文件安装后，`pnpm lint`、`pnpm typecheck`、`pnpm test`（33 项）、`pnpm test:native`（20 项）、Rustfmt、Clippy 均通过。Chromium 开发服务器上运行 `CAPTURE=1 pnpm test:e2e`，21 项全部通过，截图在 docs/screenshots/browser-*.png。
+- `pnpm build` 生成 dist/。Rollup 提示忽略 Zod 依赖中的两处注释标注，构建成功。下一步在生产预览中运行同一套端到端测试，并验证最终桌面包。

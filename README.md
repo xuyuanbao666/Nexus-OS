@@ -23,7 +23,7 @@ pnpm dev
 
 ![Nexus OS 浏览器预览，左侧文件窗口与右侧助手](docs/screenshots/browser-desktop.png)
 
-[查看改动预览](docs/screenshots/browser-preview.png) · [查看索引](docs/screenshots/browser-index.png) · [查看撤销结果](docs/screenshots/browser-undone.png) · [查看原生 Linux 窗口](docs/screenshots/native-linux-desktop.png)
+[查看改动预览](docs/screenshots/browser-preview.png) · [查看索引](docs/screenshots/browser-index.png) · [查看撤销结果](docs/screenshots/browser-undone.png) · [亮色 1280 × 720](docs/screenshots/browser-light-1280.png) · [手机 390 × 844](docs/screenshots/browser-mobile.png) · [查看原生 Linux 窗口](docs/screenshots/native-linux-desktop.png)
 
 ## 如何使用
 
