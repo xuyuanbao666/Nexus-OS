@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Plug, LockKeyhole, Trash2 } from 'lucide-react'
 import { host } from '../adapters'
 import { labels, type Mode } from '../domain/models'
-import { configure, checkService, useModels } from '../shell/models'
+import { configure, checkService, recordStatus, useModels } from '../shell/models'
 import { errorText } from '../domain/files'
 import { promptUser, attempt } from '../shell/store'
 import { newConversation, useChat } from '../shell/chat'
@@ -31,9 +31,12 @@ function Connection({ kind }: { kind: 'local' | 'cloud' }) {
         setRemember(stored)
       }
       if (test) {
+        recordStatus(service, '请求中')
         const names = await host!.modelList(service, stored)
         setList(names)
-        set({ ...service, model: names.includes(service.model) ? service.model : names[0] })
+        const tested = { ...service, model: names.includes(service.model) ? service.model : names[0] }
+        set(tested)
+        recordStatus(tested, '上次成功')
         status(msg + '连接成功，发现 ' + names.length + ' 个模型。请选择后应用。')
       } else {
         configure({ [kind]: service, mode: kind, ...(kind === 'cloud' ? { remember: stored } : {}) })
@@ -41,6 +44,7 @@ function Connection({ kind }: { kind: 'local' | 'cloud' }) {
       }
       if (kind === 'cloud' && stored !== cfg.remember) configure({ remember: stored })
     } catch (e) {
+      if (test) recordStatus(service, '上次失败')
       status(errorText(e))
     } finally {
       wait(false)

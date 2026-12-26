@@ -210,6 +210,8 @@ export class Browser implements WorkspaceAPI {
         const state = tx.objectStore('state'),
           tasks = tx.objectStore('tasks')
         let ws = (await state.get('workspace')) as Workspace | undefined
+        if (reset && (!ws || ws.epoch !== this.workspace?.epoch))
+          throw new WorkspaceError('SCOPE', '工作区已重置，请刷新')
         if (!ws || reset) {
           await state.clear()
           await tasks.clear()

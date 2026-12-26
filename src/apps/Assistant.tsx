@@ -2,7 +2,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { remember, usePreferences, setPreferences, relevantMemories } from '../shell/preferences'
 import { BookmarkPlus, Brain } from 'lucide-react'
 import { labels, previousExchange, purposeOf } from '../domain/models'
-import { useModels, configure } from '../shell/models'
+import { useModels, configure, useModelStatus } from '../shell/models'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowUp,
@@ -94,6 +94,7 @@ function Bubble({ message: m }: { message: Message }) {
 }
 export function Assistant() {
   const cfg = useModels()
+  const health = useModelStatus()
   const mode = cfg.mode
   const { workspace, input, selected, contextualText } = useDesk(
     useShallow(({ workspace, input, selected, contextualText }) => ({
@@ -133,8 +134,9 @@ export function Assistant() {
     <div className="assistant-body fill column">
       <div className="context-bar row">
         <button onClick={() => openApp('settings')}>
-          <span className="dot" />
-          {labels[mode]} <ChevronDown />
+          <span className="dot" data-health={health} />
+          {labels[mode]}
+          {health && ' · ' + health} <ChevronDown />
         </button>
         <span className="scope grow">
           <HardDrive />

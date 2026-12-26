@@ -3,7 +3,7 @@ import { usePlugins } from './plugins'
 import { useTasks } from './taskStore'
 import { useChat } from './chat'
 import { labels } from '../domain/models'
-import { useModels } from '../shell/models'
+import { useModels, useModelStatus } from '../shell/models'
 import { lazy, memo, Suspense, useState, useEffect, type ComponentType } from 'react'
 import { Bell, Search, HardDrive, Globe2, CheckCheck, ChevronDown } from 'lucide-react'
 import { api } from '../adapters'
@@ -54,6 +54,7 @@ function Clock() {
 }
 function Top() {
   const mode = useModels((s) => s.mode)
+  const health = useModelStatus()
   const pending = useTasks((s) => s.tasks.filter((t) => t.status === 'pending').length)
   const busy = useTasks((s) => s.busy)
   const running = useChat((s) => s.running)
@@ -95,8 +96,9 @@ function Top() {
         <kbd>{navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'} K</kbd>
       </button>
       <button className="mode" onClick={() => openApp('settings')}>
-        <span className="dot" />
+        <span className="dot" data-health={health} />
         {labels[mode]}
+        {health && ' · ' + health}
       </button>
       <IconButton label="通知" onClick={() => patch({ overlay: 'notifications' })}>
         <Bell />

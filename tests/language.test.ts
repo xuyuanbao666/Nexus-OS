@@ -59,3 +59,28 @@ test('T04 主题匹配正文，数量不符或未勾选时询问而不签发', a
   expect((await ask('打开复习索引.md')).proposal).toBeUndefined()
   expect((await ask('归档网络笔记')).text).toContain('哪个目录')
 })
+
+test('T04 追问目录只沿用同一文件范围，更换目标或开始其他任务会重新解析', async () => {
+  const api = new Browser(uid())
+  await api.start()
+  const ctx = {
+    maxBytes: 2048,
+    folder: '收件箱',
+    selected: ['收件箱/TCP.md', '收件箱/DNS.md'],
+    signal: new AbortController().signal,
+  }
+  const question = await offline(api, '归档选中的笔记并生成索引', ctx)
+  expect(question.askFolder).toBeDefined()
+  const active = { ...ctx, previous: question.askFolder }
+  const result = await offline(api, '学习/网络复习', active)
+  expect(result.proposal?.steps.filter((s) => s.kind === 'move')).toHaveLength(2)
+  expect(result.proposal?.steps.at(-1)?.target).toBe('学习/网络复习/复习索引.md')
+  expect((await offline(api, '「收藏」', active)).proposal?.steps.at(-1)?.target).toBe(
+    '收藏/复习索引.md',
+  )
+  expect((await offline(api, '检查任务', active)).tasks).toBe(true)
+  const stale = await offline(api, '学习/网络复习', { ...active, selected: [] })
+  expect(stale.text).toContain('范围已变化')
+  expect(stale.proposal).toBeUndefined()
+  expect(await api.tasks()).toEqual([])
+})

@@ -5,7 +5,9 @@ import { buildIndex, extract, type Note } from './notes'
 
 export const demo =
   '把收件箱里的三份网络笔记移到「学习/计算机网络」，生成一份带原文链接的复习索引，先给我看改动。'
+export type FolderQuestion = { request: string; folder: string; selected: string[] }
 export type Context = {
+  previous?: FolderQuestion
   folder: string
   selected: string[]
   maxBytes: number
@@ -15,6 +17,7 @@ export type Context = {
 export type Reply = {
   text: string
   disclosure?: string
+  askFolder?: FolderQuestion
   proposal?: Proposal
   open?: string
   files?: string[]
@@ -175,16 +178,37 @@ export async function offline(api: WorkspaceAPI, q: string, c: Context): Promise
       files: matches,
     }
   }
+  let answer: string | undefined
+  if (c.previous) {
+    const reply =
+      q.match(
+        /^(?:目标(?:目录)?(?:是|为|：)?|放到|移到|就放在)?\s*[「“"]([^」”"]+)[」”"]\s*[。！]?$/,
+      )?.[1] ??
+      (/^(?:[\p{L}\p{N}_. -]+\/)+[\p{L}\p{N}_. -]+$/u.test(q) || q === '根目录' ? q : undefined)
+    if (reply) {
+      const prior = c.previous
+      if (
+        prior.folder !== c.folder ||
+        prior.selected.length !== c.selected.length ||
+        prior.selected.some((p) => !c.selected.includes(p))
+      )
+        return { text: '文件范围已变化。请核对当前选择后，重新描述归档目标。' }
+      answer = reply === '根目录' ? '' : validPath(reply)
+      q = prior.request
+    }
+  }
   const index = /索引|目录清单|链接清单|汇总/.test(q)
   const move =
+    answer !== undefined ||
     /归档|移动|挪到|移到|移入|放进|转移到|放到|整理到|整理至|移至|放入|转到|搬到|归入|收进|转入|分类/.test(
       q,
     )
   if (move || index || /整理/.test(q)) {
-    const dest = destination(q)
+    const dest = answer ?? destination(q)
     if (dest === undefined && (move || !index))
       return {
-        text: '要把笔记放到哪个目录？请补充相对路径，例如「把选中的笔记移到「学习/计算机网络」并生成索引」。',
+        text: '要把笔记放到哪个目录？可直接回复「学习/计算机网络」，也可以输入新的任务。',
+        askFolder: { request: q, folder: c.folder, selected: [...c.selected] },
       }
     if (!c.selected.length && /所选|选中|勾选|选定的/.test(q))
       return { text: '请先在文件中勾选要处理的笔记，再点「交给助手」。' }
@@ -234,7 +258,7 @@ export async function offline(api: WorkspaceAPI, q: string, c: Context): Promise
       }
     }
     const proposal = await buildIndex(api, {
-      goal: q,
+      goal: answer === undefined ? q : q + ' · 目标「' + (answer || '根目录') + '」',
       notes,
       dest: dest ?? source,
       move,

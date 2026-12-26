@@ -90,6 +90,16 @@
   display: inline-block;
   flex: none;
 }
+.dot[data-health='未测试'],
+.dot[data-health='已停止'] {
+  background: var(--muted);
+}
+.dot[data-health='请求中'] {
+  background: var(--warn);
+}
+.dot[data-health='上次失败'] {
+  background: var(--danger);
+}
 .top i {
   position: absolute;
   top: 4px;

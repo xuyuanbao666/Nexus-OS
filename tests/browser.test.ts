@@ -38,6 +38,7 @@ test('T06 重建后旧标签页不能读写新沙盒或重放旧确认', async (
   await currentTab.reset()
   await currentTab.put('desktop', { theme: 'light' })
   for (const query of [
+    () => oldTab.reset(),
     () => oldTab.list(''),
     () => oldTab.tasks(),
     () => oldTab.read('收件箱/DNS.md', 2048),

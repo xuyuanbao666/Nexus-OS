@@ -10,6 +10,7 @@ import {
   interpret,
   labels,
   purposeOf,
+  serviceId,
 } from '../domain/models'
 import { type Reply } from '../domain/offline'
 import { maxBytes, promptUser, notify } from './store'
@@ -30,6 +31,18 @@ const defaults: Config = {
 }
 export const useModels = create<Config>(() => defaults)
 export const models = useModels.getState
+type Health = '未测试' | '请求中' | '上次成功' | '上次失败' | '已停止'
+const lastService = create<{ id: string; status: Health }>(() => ({ id: '', status: '未测试' }))
+// A past result must never imply that a different model or endpoint is online.
+export function recordStatus(service: Service, status: Health) {
+  lastService.setState({ id: serviceId(service), status })
+}
+export function useModelStatus() {
+  const cfg = useModels(),
+    recent = lastService()
+  if (cfg.mode === 'offline') return ''
+  return recent.id === serviceId(cfg[cfg.mode]) ? recent.status : '未测试'
+}
 export async function initModels() {
   const saved = await api.get<Config>('models')
   if (host && saved) useModels.setState(saved)
@@ -122,17 +135,24 @@ export async function online(
   const files = await disclose(api, paths, selection, access, maxBytes())
   signal.throwIfAborted()
   let text = ''
-  await host.stream(
-    service,
-    cfg.remember,
-    { purpose: kind, question: q, files, previous: exchange },
-    signal,
-    (chunk) => {
-      text += chunk
-      if (kind !== 'plan') onData(text)
-    },
-  )
-  signal.throwIfAborted()
+  recordStatus(service, '请求中')
+  try {
+    await host.stream(
+      service,
+      cfg.remember,
+      { purpose: kind, question: q, files, previous: exchange },
+      signal,
+      (chunk) => {
+        text += chunk
+        if (kind !== 'plan') onData(text)
+      },
+    )
+    signal.throwIfAborted()
+    recordStatus(service, '上次成功')
+  } catch (e) {
+    recordStatus(service, signal.aborted ? '已停止' : '上次失败')
+    throw e
+  }
   const response =
     kind === 'plan'
       ? await interpret(

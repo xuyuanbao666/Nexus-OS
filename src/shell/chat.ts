@@ -1,6 +1,6 @@
 import { preferences, setPreferences, relevantMemories } from './preferences'
 import { prepareQuiz } from './jobs'
-import { destination, readCount, type Reply } from '../domain/offline'
+import { destination, readCount, type Reply, type FolderQuestion } from '../domain/offline'
 import { models, online } from './models'
 import { labels, serviceId, previousExchange, purposeOf } from '../domain/models'
 import { create } from 'zustand'
@@ -23,6 +23,7 @@ export interface Message {
   mode?: string
   service?: string
   disclosure?: string
+  askFolder?: FolderQuestion
   memories?: string[]
 }
 export interface Conversation {
@@ -109,6 +110,7 @@ export async function send() {
       )
     } else if (models().mode === 'offline') {
       result = await offline(api, q, {
+        previous: messages.at(-1)?.askFolder,
         folder,
         selected,
         maxBytes: maxBytes(),
@@ -134,6 +136,7 @@ export async function send() {
       reply.disclosure = result.disclosure
     }
     ctrl.signal.throwIfAborted()
+    reply.askFolder = result.askFolder
     reply.text = result.text
     reply.files = result.files
     reply.tasks = result.tasks
