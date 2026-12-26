@@ -25,17 +25,14 @@ fn manifest(dir: &Path) -> Result<BTreeMap<String, String>> {
                 tree.insert(key, "dir".into());
                 walk(root, &p, tree)?
             } else {
-                tree.insert(
-                    key,
-                    format!("{:x}", Sha256::digest(fs::read(&p)?))[..12].into(),
-                );
+                tree.insert(key, format!("{:x}", Sha256::digest(fs::read(&p)?)));
             }
         }
         Ok(())
     }
     let mut tree = BTreeMap::new();
     walk(dir, dir, &mut tree)?;
-    println!("{}", serde_json::to_string(&tree)?);
+    println!("NEXUS_TREE {}", serde_json::to_string(&tree)?);
     Ok(tree)
 }
 fn plan(e: &Engine) -> Result<Task> {
@@ -90,6 +87,21 @@ fn t03_t05_t10_preview_cancel_execute_reopen_undo() -> Result<()> {
     let e = Engine::open(temp.path())?;
     let root = e.workspace.root.clone();
     let before = manifest(&root)?;
+    let modified = || -> Result<BTreeMap<String, String>> {
+        before
+            .keys()
+            .map(String::as_str)
+            .chain(["."])
+            .map(|path| {
+                let ns = fs::metadata(root.join(path))?
+                    .modified()?
+                    .duration_since(std::time::UNIX_EPOCH)?
+                    .as_nanos();
+                Ok((path.to_owned(), ns.to_string()))
+            })
+            .collect()
+    };
+    let initial_mtimes = modified()?;
     let stamps = e
         .files()
         .list("收件箱")?
@@ -100,6 +112,12 @@ fn t03_t05_t10_preview_cancel_execute_reopen_undo() -> Result<()> {
     assert_eq!(t.proposal.steps.len(), 4);
     assert_eq!(act(&e, &t, Command::Cancel)?.status, Status::Cancelled);
     assert_eq!(manifest(&root)?, before);
+    let cancelled_mtimes = modified()?;
+    assert_eq!(cancelled_mtimes, initial_mtimes);
+    println!(
+        "NEXUS_MTIME {}",
+        serde_json::json!({"before":initial_mtimes,"cancelled":cancelled_mtimes})
+    );
     assert_eq!(
         e.files()
             .list("收件箱")?

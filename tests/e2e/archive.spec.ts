@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { demo } from '../../src/domain/offline'
 import { createHash } from 'node:crypto'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true }).first()
 const dialog = (p: Page) => p.getByRole('dialog', { name: '改动预览' })
 const shot = async (p: Page, name: string) => {
@@ -34,7 +34,7 @@ async function manifest(p: Page) {
   return rows.map(({ path, modified, text }) => ({
     path,
     modified,
-    digest: text === undefined ? 'dir' : createHash('sha256').update(text).digest('hex').slice(0, 12),
+    digest: text === undefined ? 'dir' : createHash('sha256').update(text).digest('hex'),
   }))
 }
 async function start(p: Page) {
@@ -61,7 +61,8 @@ test('T03 T05 取消、确认、链接、重启后撤销', async ({ page: p }, i
   expect(await manifest(p)).toEqual(before)
   await button(p, '取消').click()
   await expect(dialog(p)).toBeHidden()
-  expect(await manifest(p)).toEqual(before)
+  const cancelled = await manifest(p)
+  expect(cancelled).toEqual(before)
   await p.keyboard.press('Control+k')
   await p.getByLabel('搜索命令').fill(demo)
   await p.keyboard.press('Enter')
@@ -94,8 +95,13 @@ test('T03 T05 取消、确认、链接、重启后撤销', async ({ page: p }, i
   const undone = await manifest(p)
   expect(undone.filter((f) => f.digest !== 'dir')).toEqual(before.filter((f) => f.digest !== 'dir'))
   expect(undone).toHaveLength(before.length)
+  const manifestData = JSON.stringify({ before, cancelled, after, undone }, null, 2) + '\n'
+  if (process.env.NEXUS_CAPTURE_MANIFEST === '1') {
+    mkdirSync('test-results', { recursive: true })
+    writeFileSync('test-results/browser-manifest.json', manifestData)
+  }
   await info.attach('manifest.json', {
-    body: JSON.stringify({ before, after, undone }, null, 2),
+    body: manifestData,
     contentType: 'application/json',
   })
   await shot(p, 'undone')

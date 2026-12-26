@@ -15,6 +15,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:contract": "node tests/contract.mjs",
     "test:native": "cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --locked",
     "build": "pnpm typecheck && vite build",
     "desktop:build": "tauri build"

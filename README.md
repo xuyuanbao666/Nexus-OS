@@ -68,6 +68,7 @@ sudo apt install build-essential curl pkg-config file libssl-dev libdbus-1-dev \
 | `pnpm lint`、`pnpm typecheck` | ESLint、TypeScript 严格检查 |
 | `pnpm test` | Vitest 领域与浏览器适配器测试 |
 | `pnpm test:e2e` | Playwright 驱动 Chromium，使用独立的 5174 端口 |
+| `pnpm test:contract` | 一次运行浏览器和原生归档测试，自动对齐四个阶段的目录树与 SHA-256 摘要 |
 | `pnpm test:native` | Rust 协议与真实临时目录测试，不需要桌面图形服务 |
 | `pnpm build` | 类型检查并生成 `dist/`，可用 `pnpm exec vite preview` 本地查看 |
 | `pnpm desktop:build` | 为当前系统编译和打包，产物位于 `src-tauri/target/release/bundle/` |
@@ -98,4 +99,4 @@ sudo apt install build-essential curl pkg-config file libssl-dev libdbus-1-dev \
 - **环境缺少 GTK 或显示服务**　仍可运行浏览器预览和 `pnpm test:native`。原生开发需要图形会话与完整 WebKitGTK 运行库。
 - **文件未显示或读入失败**　拒绝越界路径、软链接、目录联接和特殊文件。原生端也会拒绝读写具有多个硬链接的文件。文本默认上限 512 KiB，可在设置中调至 2 MiB。单个目录最多列出 2,000 项，单次计划最多 50 项变更。桌面移动单个文件上限 16 MiB，移动目录会核对所有下级条目，限 2,000 项和合计 32 MiB。
 
-[开发与验证进度](docs/PROGRESS.md) · [运行截图](docs/screenshots)
+[架构与扩展](docs/ARCHITECTURE.md) · [开发与验证进度](docs/PROGRESS.md) · [运行截图](docs/screenshots)
