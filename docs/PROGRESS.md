@@ -102,3 +102,18 @@
 ### M4 / T09 · 隔离的 Linux 凭据服务
 
 通过。另行运行 `cargo test --manifest-path src-tauri/Cargo.toml --locked --test secret_service -- --ignored`。在新建临时 HOME 和单独的 D-Bus 中运行 GNOME Keyring 48.0，用随机生成、没有服务权限的短期测试值验证重新读取、工作区和服务隔离、显式移除与仅当前进程持有。另一个子进程将 D-Bus 指向临时目录中不存在的地址，确认无法持久化时回退到进程内存。没有访问个人凭据库。Windows、macOS 对应服务和真实模型待验证。Rustfmt、Clippy 和 20 项无桌面依赖的 Rust 测试均通过。
+
+## 0.1.0 阶段结论 · 2026-12-26
+
+以下结论对应本轮最终代码。上文按发生顺序保留历史问题和复测。执行命令、复现步骤、截图、平台限制和已知风险集中在 [T01–T12 验收记录](ACCEPTANCE.md)。
+
+| 阶段 | 状态 | 复现和证据 | 后续工作 |
+| --- | --- | --- | --- |
+| M1 桌面 | 通过 | `pnpm dev` 后拖动、贴靠、最小化、换主题、刷新，T01 / T11 通过。[首屏](screenshots/browser-desktop.png) | 补测 Windows 触屏及高 DPI |
+| M2 文件与笔记 | 通过（浏览器与 Linux） | T02 新建中文文档、重载、相对链接、手动文件操作。原生选择临时目录、保存、撤权。[目录授权](screenshots/native-linux-authorized.png) | 在 NTFS 和 APFS 上验证目录身份和外部修改 |
+| M3 归档与恢复 | 通过 | `pnpm test:contract` 对齐四个阶段，T03–T08 验证冲突、注入失败、重启恢复及权限。[Linux 正式包清单](evidence/linux-package-manifest.json) | 补测 Windows 目录联接和进程中断 |
+| M4 模型与首版 | 协议、Linux 凭据和构建通过。真实模型待验证 | T09 通过 NDJSON / SSE 和发送范围检查。[脱敏协议记录](evidence/native-model-fixture.txt) | 取得明确配置的真实服务后验证模型输出与连接 |
+| M5 偏好、协作与流程 | 通过（离线规则、单链手动流程） | [T12 A–C](../tests/e2e/advanced.spec.ts) 操作偏好、生成五道题和来源，保存并复用工作流。偏好提交顺序已修正 | 继续验证多平台后台退出和恢复 |
+| M6 工作台、插件与包 | 浏览器、Linux 验证通过，Windows 打包通过、运行待验证，macOS 未构建 | T12 D–E 校验隔离执行和禁用插件。[正式包统计结果](screenshots/native-linux-package-quickjs.png) · [校验表](evidence/SHA256SUMS) | Windows 测试账户安装、复测、签名，macOS 构建验证 |
+
+本轮复跑冻结安装、lint、类型、33 项 Vitest、20 项 Rust、Rustfmt 和 Clippy 均通过。Linux 私有凭据服务测试另计一项。开发与生产预览分别通过同一套 23 项 Chromium 测试，随后完成两端清单比对。已将 Linux DEB 程序退出再启动，打开全部三个原文链接并在重启后撤销，磁盘恢复。Web ZIP 独立解压运行成功。Windows NSIS 通过内容检查，未声称真机安装。[输出摘录](evidence/checks.txt)

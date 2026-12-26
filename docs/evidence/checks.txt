@@ -1,0 +1,143 @@
+Nexus OS 0.1.0 · 2026-12-26 UTC · Debian 13 x86_64
+已执行检查的输出摘录。省略编译过程、重复提示和工作区绝对路径。
+Linux 凭据用例启动两个独立子进程，分别检查无服务和临时 GNOME Keyring。
+
+$ pnpm install --frozen-lockfile
+Already up to date
+Done in 907ms using pnpm v11.25.0
+
+$ pnpm lint
+$ eslint src tests *.ts
+
+$ pnpm typecheck
+$ tsc --noEmit
+
+$ pnpm test
+Test Files  10 passed (10)
+Tests  33 passed (33)
+
+$ pnpm test:native
+test providers::tests::t09_credential_and_address_rules ... ok
+test providers::tests::t09_explicit_single_round_context_has_fixed_roles_and_size ... ok
+test providers::tests::t09_ndjson_and_sse_fragments ... ok
+test providers::tests::t09_model_lists_and_explicit_metadata ... ok
+test providers::tests::t09_cloud_sse_errors_never_become_answers ... ok
+test providers::tests::t09_timeout_stop_limits_and_errors ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.04s
+test t05_blocked_entry_in_new_folder_stops_undo_before_any_change ... ok
+test t05_undo_preserves_changes_and_reports_all_conflicts ... ok
+test t03_t05_t10_preview_cancel_execute_reopen_undo ... ok
+test t06_stale_occupied_revised_and_revoked ... ok
+test t07_final_check_preserves_edited_result_in_recovery ... ok
+test t07_cancel_and_failure_after_step_two ... ok
+test t07_interrupted_journal_does_not_replay ... ok
+test t08_hardlink_to_external_file_is_not_an_authorized_copy ... ok
+test t07_read_only_source_changed_mid_run_rolls_back_derived_output ... ok
+test t08_paths_links_and_untrusted_text ... ok
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test t06_replaced_directory_is_not_a_grant_and_a_second_instance_cannot_recover_live_tasks ... ok
+test t10_external_is_separate ... ok
+test t02_text_and_optimistic_versions ... ok
+test t08_directory_move_rejects_nested_changes_before_execution_and_undo ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+$ cargo fmt --manifest-path src-tauri/Cargo.toml --check
+exit 0
+
+$ cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings
+Finished `dev` profile [unoptimized] target(s) in 0.51s
+
+$ cargo test --manifest-path src-tauri/Cargo.toml --locked --test secret_service -- --ignored --nocapture
+test t09_private_secret_service ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test t09_private_secret_service ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.53s
+test t09_private_secret_service ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.61s
+
+$ pnpm test:e2e
+✓   1 tests/e2e/accessibility.spec.ts:14:1 › T11 明亮主题、空状态、键盘、焦点循环和 1280 × 720 索引布局 (5.4s)
+✓   2 tests/e2e/advanced.spec.ts:12:1 › T12 A 记忆跨会话使用、单次忽略与删除 (8.3s)
+✓   3 tests/e2e/accessibility.spec.ts:60:1 › T11 抽屉式助手、窄屏切回桌面、右下角缩放和重新打开 (4.3s)
+✓   4 tests/e2e/advanced.spec.ts:47:1 › T12 B 选中三篇，生成两份草稿并核对五条来源 (4.7s)
+✓   5 tests/e2e/accessibility.spec.ts:93:1 › T02 笔记关闭确认支持取消、放弃和保存，选区不会串到其他文档 (7.3s)
+✓   6 tests/e2e/advanced.spec.ts:63:1 › T12 C 工作流编辑、试运行、复制、刷新、确认 (5.8s)
+✓   7 tests/e2e/accessibility.spec.ts:121:1 › T02/T06 放弃重建保留未保存草稿，确认重建只重置一次 (5.4s)
+✓   8 tests/e2e/advanced.spec.ts:82:1 › T12 D QuickJS 只读副本、无宿主接口、超时与保存确认 (7.7s)
+✓   9 tests/e2e/archive.spec.ts:53:1 › T03 T05 取消、确认、链接、重启后撤销 (10.4s)
+✓  11 tests/e2e/archive.spec.ts:109:1 › T04 预览中排除一份后重新纳入，版本与链接同步更新 (1.9s)
+✓  10 tests/e2e/advanced.spec.ts:130:1 › T12 E 安装、启用、统计、停用、卸载与计时 (8.7s)
+✓  12 tests/e2e/archive.spec.ts:123:1 › T05 修改索引后拒绝撤销，不误删文件 (4.6s)
+✓  13 tests/e2e/advanced.spec.ts:161:1 › T12 C 拖入、断开重连、删除连线起点、恢复草稿与快捷保存 (7.5s)
+✓  14 tests/e2e/archive.spec.ts:137:1 › T06 预览后手动保存 DNS，旧确认失效，可重算 (5.6s)
+✓  16 tests/e2e/archive.spec.ts:154:1 › T11 390 × 844 预览、确认、撤销 (3.2s)
+✓  15 tests/e2e/advanced.spec.ts:205:1 › T12 D 代码快捷保存必须确认，确认后内容与预览逐字一致且可撤销 (5.4s)
+✓  18 tests/e2e/advanced.spec.ts:231:1 › T12 A 偏好存储失败保留原值，重试删除与清空会话成功后刷新 (6.8s)
+✓  17 tests/e2e/archive.spec.ts:169:1 › T04 两份自建中文文档、显式多选和另一目标目录 (8.7s)
+✓  19 tests/e2e/desktop.spec.ts:4:1 › T01 窗口焦点、贴靠、最小化、布局和主题持久化 (6.6s)
+✓  21 tests/e2e/notes.spec.ts:2:1 › T02 中文文档、草稿、保存、相对链接、IME (5.0s)
+✓  20 tests/e2e/archive.spec.ts:197:1 › T06 预览后占用目标，改名重算并保留已有索引 (10.2s)
+✓  22 tests/e2e/archive.spec.ts:247:1 › T04 助手追问目录，在原会话续答生成计划，新会话不沿用 (1.9s)
+✓  23 tests/e2e/archive.spec.ts:268:1 › T02 T05 文件窗口新建目录、重命名、移动与逆序撤销，已打开的标签同步变化 (10.6s)
+23 passed (1.4m)
+
+$ pnpm build
+vite v7.3.8 building client environment for production...
+in "node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/regexes.js" contains an annotation that Rollup cannot interpret due to the position of the comment. The comment will be removed to avoid issues.
+in "node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/util.js" contains an annotation that Rollup cannot interpret due to the position of the comment. The comment will be removed to avoid issues.
+✓ 2016 modules transformed.
+✓ built in 3.21s
+
+$ E2E_BUILD=1 pnpm test:e2e
+✓   2 tests/e2e/accessibility.spec.ts:14:1 › T11 明亮主题、空状态、键盘、焦点循环和 1280 × 720 索引布局 (4.3s)
+✓   1 tests/e2e/advanced.spec.ts:12:1 › T12 A 记忆跨会话使用、单次忽略与删除 (7.6s)
+✓   3 tests/e2e/accessibility.spec.ts:60:1 › T11 抽屉式助手、窄屏切回桌面、右下角缩放和重新打开 (3.2s)
+✓   4 tests/e2e/advanced.spec.ts:47:1 › T12 B 选中三篇，生成两份草稿并核对五条来源 (3.5s)
+✓   5 tests/e2e/accessibility.spec.ts:93:1 › T02 笔记关闭确认支持取消、放弃和保存，选区不会串到其他文档 (6.0s)
+✓   6 tests/e2e/advanced.spec.ts:63:1 › T12 C 工作流编辑、试运行、复制、刷新、确认 (5.0s)
+✓   7 tests/e2e/accessibility.spec.ts:121:1 › T02/T06 放弃重建保留未保存草稿，确认重建只重置一次 (4.4s)
+✓   8 tests/e2e/advanced.spec.ts:82:1 › T12 D QuickJS 只读副本、无宿主接口、超时与保存确认 (7.6s)
+✓   9 tests/e2e/archive.spec.ts:53:1 › T03 T05 取消、确认、链接、重启后撤销 (9.9s)
+✓  11 tests/e2e/archive.spec.ts:109:1 › T04 预览中排除一份后重新纳入，版本与链接同步更新 (3.0s)
+✓  10 tests/e2e/advanced.spec.ts:130:1 › T12 E 安装、启用、统计、停用、卸载与计时 (9.5s)
+✓  12 tests/e2e/archive.spec.ts:123:1 › T05 修改索引后拒绝撤销，不误删文件 (3.8s)
+✓  14 tests/e2e/archive.spec.ts:137:1 › T06 预览后手动保存 DNS，旧确认失效，可重算 (4.1s)
+✓  13 tests/e2e/advanced.spec.ts:161:1 › T12 C 拖入、断开重连、删除连线起点、恢复草稿与快捷保存 (6.9s)
+✓  15 tests/e2e/archive.spec.ts:154:1 › T11 390 × 844 预览、确认、撤销 (2.9s)
+✓  16 tests/e2e/advanced.spec.ts:205:1 › T12 D 代码快捷保存必须确认，确认后内容与预览逐字一致且可撤销 (4.9s)
+✓  17 tests/e2e/archive.spec.ts:169:1 › T04 两份自建中文文档、显式多选和另一目标目录 (7.4s)
+✓  18 tests/e2e/advanced.spec.ts:231:1 › T12 A 偏好存储失败保留原值，重试删除与清空会话成功后刷新 (6.1s)
+✓  20 tests/e2e/desktop.spec.ts:4:1 › T01 窗口焦点、贴靠、最小化、布局和主题持久化 (5.0s)
+✓  19 tests/e2e/archive.spec.ts:197:1 › T06 预览后占用目标，改名重算并保留已有索引 (9.0s)
+✓  22 tests/e2e/archive.spec.ts:247:1 › T04 助手追问目录，在原会话续答生成计划，新会话不沿用 (2.1s)
+✓  21 tests/e2e/notes.spec.ts:2:1 › T02 中文文档、草稿、保存、相对链接、IME (4.9s)
+✓  23 tests/e2e/archive.spec.ts:268:1 › T02 T05 文件窗口新建目录、重命名、移动与逆序撤销，已打开的标签同步变化 (9.4s)
+23 passed (1.2m)
+
+$ pnpm test:contract
+✓  1 tests/e2e/archive.spec.ts:53:1 › T03 T05 取消、确认、链接、重启后撤销 (10.0s)
+1 passed (12.4s)
+✓ before 7 项，两个适配器的目录树与文件内容一致
+✓ cancelled 7 项，两个适配器的目录树与文件内容一致
+✓ after 8 项，两个适配器的目录树与文件内容一致
+✓ undone 7 项，两个适配器的目录树与文件内容一致
+
+$ pnpm desktop:build
+Finished `release` profile [optimized] target(s) in 30.32s
+Bundling Nexus OS_0.1.0_amd64.deb (src-tauri/target/release/bundle/deb/Nexus OS_0.1.0_amd64.deb)
+Finished 1 bundle at:
+src-tauri/target/release/bundle/deb/Nexus OS_0.1.0_amd64.deb (6.66 MiB)
+
+$ pnpm desktop:build --target x86_64-pc-windows-gnu --bundles nsis
+Finished `release` profile [optimized] target(s) in 47.97s
+Warn Cross-platform compilation is experimental and does not support all features. Please use a matching host system for full compatibility.
+Warn Signing, by default, is only supported on Windows hosts, but you can specify a custom signing command in `bundler > windows > sign_command`, for now, skipping signing the installer...
+Info Target: x64
+warning 5202: -OUTPUTCHARSET is disabled for non Win32 platforms.
+Warn Signing, by default, is only supported on Windows hosts, but you can specify a custom signing command in `bundler > windows > sign_command`, for now, skipping signing the installer...
+Finished 1 bundle at:
+src-tauri/target/x86_64-pc-windows-gnu/release/bundle/nsis/Nexus OS_0.1.0_x64-setup.exe (6.94 MiB)
+
+$ Web ZIP / Chromium
+ZIP: preview lists 3 moves and a relative-link index
+ZIP: cancel, confirm, 3 links, reload, undo 4/4; zero page or HTTP errors

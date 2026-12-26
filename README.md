@@ -21,6 +21,8 @@ pnpm dev
 3. 再发一次，保留三篇并点「确认执行」。笔记会打开 `学习/计算机网络/复习索引.md`。点击三个标题可逐篇查看原文。
 4. 刷新或重启，点「撤销本次归档」并确认。三份笔记回到收件箱，未修改的索引被移除，购物清单一直保留。试着先编辑并保存索引，再撤销，应用会列出冲突并保留文件。
 
+[验收记录与安装包说明](docs/ACCEPTANCE.md) · [架构与扩展](docs/ARCHITECTURE.md) · [开发进度](docs/PROGRESS.md)
+
 ![Nexus OS 浏览器预览，左侧文件窗口与右侧助手](docs/screenshots/browser-desktop.png)
 
 [查看改动预览](docs/screenshots/browser-preview.png) · [查看索引](docs/screenshots/browser-index.png) · [查看撤销结果](docs/screenshots/browser-undone.png) · [亮色 1280 × 720](docs/screenshots/browser-light-1280.png) · [手机 390 × 844](docs/screenshots/browser-mobile.png) · [查看原生 Linux 窗口](docs/screenshots/native-linux-desktop.png)
@@ -75,6 +77,28 @@ sudo apt install build-essential curl pkg-config file libssl-dev libdbus-1-dev \
 
 运行端到端测试前执行 `pnpm exec playwright install chromium`，也可用 `CHROMIUM_PATH` 指定可执行文件。Linux 会优先使用已有的 `/usr/bin/chromium`。本项目测试使用 Chromium 156。先运行 `pnpm build`，再在 Bash 中执行 `E2E_BUILD=1 pnpm test:e2e` 可改用本机 5175 端口验证构建产物及预览服务器的内容安全策略。桌面与浏览器开发服务器应在两个终端启动。
 
+### 0.1.0 交付和验证范围
+
+本轮验证了 **33 项前端单元测试、20 项 Rust 测试、1 项独立 Linux 凭据测试**。相同的 **23 项浏览器端到端测试**在开发版、生产预览各通过一遍。Linux 包内的原生窗口也完成了取消、确认、打开三条链接、退出重启和撤销。[逐项验收 T01–T12](docs/ACCEPTANCE.md) · [命令输出](docs/evidence/checks.txt) · [包的 SHA-256](docs/evidence/SHA256SUMS)
+
+有现成文件时可直接运行。交付工作区的 `artifacts/` 里有以下三个包。GitHub 仓库提供源码和验证记录，克隆后可自行构建。
+
+| 文件 | 运行方式与验证范围 |
+| --- | --- |
+| `Nexus-OS_0.1.0_x64-setup.exe` | Windows 10/11 x64 测试机上运行安装向导，当前用户安装，需 WebView2。此包从 Linux 交叉构建，已做完整性、架构和依赖检查，尚未在 Windows 安装或签名 |
+| `Nexus-OS_0.1.0_amd64.deb` | Debian 系桌面可在包所在目录运行 `sudo apt install ./Nexus-OS_0.1.0_amd64.deb` 后从应用菜单启动。本轮用 `dpkg-deb -x` 解包，在独立图形会话中实际运行了程序 |
+| `Nexus-OS_0.1.0_web.zip` | 解压到空目录，在含 `index.html` 的目录执行 `python3 -m http.server 5180 --bind 127.0.0.1`，浏览器打开 `http://127.0.0.1:5180`。不要直接双击 HTML。已在独立目录实测 |
+
+在包所在目录运行 `sha256sum -c SHA256SUMS`。在 Windows PowerShell 中可用 `Get-FileHash .\Nexus-OS_0.1.0_x64-setup.exe -Algorithm SHA256` 与以上校验表比对。
+
+自行构建时，`pnpm desktop:build` 默认在对应平台的 `src-tauri/target/release/bundle/` 生成 Windows 的 `nsis/`、Linux 的 `deb/` 或 macOS 的 `macos/` 与 `dmg/`。macOS 本轮尚未构建。已有 MinGW-w64、NSIS、Tauri NSIS 插件和 Rust Windows GNU 目标时，本轮在 Linux 执行的交叉构建命令如下。
+
+```bash
+pnpm desktop:build --target x86_64-pc-windows-gnu --bundles nsis
+```
+
+产物在 `src-tauri/target/x86_64-pc-windows-gnu/release/bundle/nsis/`。正式发布优先在 Windows 使用 MSVC 和自己的签名证书。仓库不包含证书、模型密钥或云端部署。
+
 ## 模型与隐私
 
 初始模式为**离线规则**。它根据用户问题、选择、路径和实际正文解析任务，不要求网络。浏览器不提供密钥输入或宿主目录访问。桌面版在设置中选择一种提供方，先测试连接，选择或填写模型名，再应用为默认模型。参见[无密钥配置示例](docs/model-config.example.json)，这些字段通过设置界面填写。
@@ -100,4 +124,4 @@ sudo apt install build-essential curl pkg-config file libssl-dev libdbus-1-dev \
 - **环境缺少 GTK 或显示服务**　仍可运行浏览器预览和 `pnpm test:native`。原生开发需要图形会话与完整 WebKitGTK 运行库。
 - **文件未显示或读入失败**　拒绝越界路径、软链接、目录联接和特殊文件。原生端也会拒绝读写具有多个硬链接的文件。文本默认上限 512 KiB，可在设置中调至 2 MiB。单个目录最多列出 2,000 项，单次计划最多 50 项变更。桌面移动单个文件上限 16 MiB，移动目录会核对所有下级条目，限 2,000 项和合计 32 MiB。
 
-[架构与扩展](docs/ARCHITECTURE.md) · [开发与验证进度](docs/PROGRESS.md) · [运行截图](docs/screenshots)
+[验收记录](docs/ACCEPTANCE.md) · [架构与扩展](docs/ARCHITECTURE.md) · [开发与验证进度](docs/PROGRESS.md) · [运行截图](docs/screenshots)
