@@ -17,15 +17,29 @@ export const usePreferences = create<Preferences>(() => ({
 }))
 export const preferences = usePreferences.getState
 export const setPreferences = usePreferences.setState
+type Stored = Pick<Preferences, 'memories' | 'limits'>
 export async function initPreferences() {
-  const saved = await api.get<Pick<Preferences, 'memories' | 'limits'>>('preferences')
+  const saved = await api.get<Stored>('preferences')
   if (saved) setPreferences(saved)
-  usePreferences.subscribe(({ memories, limits }, prev) => {
-    if (memories !== prev.memories || limits !== prev.limits)
-      void api
-        .put('preferences', { memories, limits })
-        .catch(() => notify('偏好保存失败，请检查可用空间'))
+}
+
+// Load the last committed value inside the queue. A rejected write cannot
+// erase an earlier preference or let a subsequent edit resurrect a deletion.
+let pending = Promise.resolve()
+export function savePreferences(update: (current: Stored) => Partial<Stored>) {
+  const job = pending.then(async () => {
+    const { memories, limits } = preferences()
+    const current = { memories, limits }
+    const next = { ...current, ...update(current) }
+    try {
+      await api.put('preferences', next)
+    } catch {
+      throw Error('偏好保存失败，已保留原设置。请检查存储空间后重试。')
+    }
+    setPreferences(next)
   })
+  pending = job.catch(() => {})
+  return job
 }
 export async function remember(initial: string, source: string, existing?: Memory) {
   const content = (
@@ -48,6 +62,8 @@ export async function remember(initial: string, source: string, existing?: Memor
     enabled: existing?.enabled ?? true,
     updated: Date.now(),
   }
-  setPreferences({ memories: [memory, ...preferences().memories.filter((m) => m.id !== memory.id)] })
+  await savePreferences(({ memories }) => ({
+    memories: [memory, ...memories.filter((m) => m.id !== memory.id)],
+  }))
   notify('已保存工作区偏好')
 }

@@ -46,6 +46,12 @@ export async function initChat() {
       void api.put('chat', { threads, current }).catch(() => notify('会话存储失败'))
   })
 }
+export async function clearConversations() {
+  if (chat().running) throw Error('请先停止生成')
+  await api.put('chat', null)
+  newConversation(true)
+  notify('已清除当前工作区会话')
+}
 export function newConversation(clear = false) {
   const next = blank()
   setChat({ quoteId: undefined, current: next.id, threads: clear ? [next] : [next, ...chat().threads] })

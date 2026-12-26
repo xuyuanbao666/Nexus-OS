@@ -5,7 +5,7 @@ import { labels, type Mode } from '../domain/models'
 import { configure, checkService, recordStatus, useModels } from '../shell/models'
 import { errorText } from '../domain/files'
 import { promptUser, attempt } from '../shell/store'
-import { newConversation, useChat } from '../shell/chat'
+import { clearConversations, useChat } from '../shell/chat'
 
 function Connection({ kind }: { kind: 'local' | 'cloud' }) {
   const cfg = useModels()
@@ -208,7 +208,7 @@ export function ModelSettings() {
             if (
               await promptUser({ title: '清除此工作区的所有会话？', confirm: '清除会话', danger: true })
             )
-              newConversation(true)
+              await clearConversations()
           })
         }
       >

@@ -1,6 +1,6 @@
 import { Trash2, Pencil, BookmarkPlus } from 'lucide-react'
-import { usePreferences, remember, setPreferences } from '../shell/preferences'
-import { attempt, promptUser, useDesk } from '../shell/store'
+import { usePreferences, remember, savePreferences } from '../shell/preferences'
+import { attempt, promptUser, useDesk, notify } from '../shell/store'
 import { stamp } from '../domain/files'
 import { IconButton } from '../ui/common'
 export function Preferences() {
@@ -21,11 +21,15 @@ export function Preferences() {
                 type="checkbox"
                 checked={m.enabled}
                 onChange={() =>
-                  setPreferences({
-                    memories: memories.map((item) =>
-                      item === m ? { ...m, enabled: !m.enabled, updated: Date.now() } : item,
-                    ),
-                  })
+                  attempt(() =>
+                    savePreferences(({ memories }) => ({
+                      memories: memories.map((item) =>
+                        item.id === m.id
+                          ? { ...item, enabled: !item.enabled, updated: Date.now() }
+                          : item,
+                      ),
+                    })),
+                  )
                 }
               />
               <span>
@@ -50,8 +54,12 @@ export function Preferences() {
                       danger: true,
                       confirm: '删除',
                     })
-                  )
-                    setPreferences({ memories: memories.filter((other) => other !== m) })
+                  ) {
+                    await savePreferences(({ memories }) => ({
+                      memories: memories.filter((other) => other.id !== m.id),
+                    }))
+                    notify('已删除工作区偏好')
+                  }
                 })
               }
             >
@@ -84,14 +92,10 @@ export function Preferences() {
               min="1"
               max={max}
               value={limits[key]}
-              onChange={(e) =>
-                setPreferences({
-                  limits: {
-                    ...limits,
-                    [key]: Math.max(1, Math.min(max, Math.floor(Number(e.target.value)))),
-                  },
-                })
-              }
+              onChange={(e) => {
+                const value = Math.max(1, Math.min(max, Math.floor(Number(e.target.value))))
+                attempt(() => savePreferences(({ limits }) => ({ limits: { ...limits, [key]: value } })))
+              }}
             />
           </label>
         ))}
