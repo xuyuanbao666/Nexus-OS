@@ -98,3 +98,7 @@
 ### M2 / M3 · 手动文件操作回归
 
 通过。运行 `pnpm test:e2e tests/e2e/archive.spec.ts -g '逆序撤销'`。在文件窗口创建“本周”，打开 DNS.md，用列表重命名、网格移动后检查笔记标签和正文。任务中心依次撤销移动、重命名和建目录，逐项比对路径、文件时间和 SHA-256，文件窗口与打开的标签均恢复。
+
+### M4 / T09 · 隔离的 Linux 凭据服务
+
+通过。另行运行 `cargo test --manifest-path src-tauri/Cargo.toml --locked --test secret_service -- --ignored`。在新建临时 HOME 和单独的 D-Bus 中运行 GNOME Keyring 48.0，用随机生成、没有服务权限的短期测试值验证重新读取、工作区和服务隔离、显式移除与仅当前进程持有。另一个子进程将 D-Bus 指向临时目录中不存在的地址，确认无法持久化时回退到进程内存。没有访问个人凭据库。Windows、macOS 对应服务和真实模型待验证。Rustfmt、Clippy 和 20 项无桌面依赖的 Rust 测试均通过。
