@@ -178,12 +178,12 @@ export async function saveDoc(path = desk().activeDoc) {
   }
   try {
     const file = await api.save(path, tab.value, tab.version)
+    editTab(path, { version: file.version, saved: file.text, stale: false })
     const current = desk().tabs.find((t) => t.path === path)
     await api.put(
       'draft:' + path,
       current && current.value !== file.text ? { version: file.version, value: current.value } : null,
     )
-    editTab(path, { version: file.version, saved: file.text, stale: false })
     await navigate(desk().folder, false)
     notify('已保存 · ' + path)
     return true

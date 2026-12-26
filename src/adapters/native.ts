@@ -17,6 +17,16 @@ import type { WorkspaceAPI } from './api'
 export class Native implements WorkspaceAPI {
   readonly native = true
   private epoch = ''
+  // Rust dispatches IPC handlers on a blocking thread pool. Preserve editor order
+  // even if a later request could acquire the database mutex first.
+  private pending = Promise.resolve()
+  async flush() {
+    let tail: Promise<void>
+    do {
+      tail = this.pending
+      await tail
+    } while (tail !== this.pending)
+  }
   private call<T>(cmd: string, args: Record<string, unknown> = {}) {
     return invoke<T>(cmd, { ...args, epoch: this.epoch }).catch((e) => {
       throw WorkspaceError.from(e)
@@ -37,12 +47,16 @@ export class Native implements WorkspaceAPI {
     return this.call<DocumentData>('save_text', { path, text, version })
   }
   async get<T>(key: string) {
+    await this.flush()
     return (await this.call<T | null>('get_state', { key })) ?? undefined
   }
   put<T>(key: string, value: T) {
-    return this.call<void>('put_state', { key, value })
+    const write = this.pending.then(() => this.call<void>('put_state', { key, value }))
+    this.pending = write.catch(() => {})
+    return write
   }
-  reset() {
+  async reset() {
+    await this.flush()
     return this.call<Workspace>('reset_sample')
   }
   plan(p: Proposal, replace?: Ticket) {
@@ -99,13 +113,16 @@ export class Native implements WorkspaceAPI {
   workspaces() {
     return this.call<Workspace[]>('workspace_list')
   }
-  choose() {
+  async choose() {
+    await this.flush()
     return this.call<Workspace | null>('choose_folder')
   }
-  select(id: string) {
+  async select(id: string) {
+    await this.flush()
     return this.call<Workspace>('switch_workspace', { id })
   }
-  revoke(id: string) {
+  async revoke(id: string) {
+    await this.flush()
     return this.call<Workspace>('revoke_workspace', { id })
   }
 }

@@ -12,6 +12,7 @@ import {
 } from '../domain/files'
 import {
   checkTicket,
+  readTask,
   validate,
   type Command,
   type Operation,
@@ -218,7 +219,9 @@ export class Browser implements WorkspaceAPI {
           ws = { id: 'preview', epoch: uid(), name: '示例工作区', root: '沙盒文件', sample: true }
           await state.put(ws, 'workspace')
         } else {
-          for (const t of await tasks.getAll()) {
+          for (const raw of await tasks.getAll()) {
+            const t = readTask(raw)
+            checkTicket(t, t, ws)
             if (['queued', 'running', 'undoing'].includes(t.status)) {
               t.status = 'recovery'
               t.errorCode = 'INTERRUPTED'
@@ -235,24 +238,33 @@ export class Browser implements WorkspaceAPI {
   reset() {
     return this.start(true)
   }
+  // Read the epoch and data from one snapshot. Another tab may reset the sandbox.
+  private async snapshot() {
+    const tx = (await this.db).transaction(['state', 'nodes', 'bodies', 'tasks'])
+    const ws = (await tx.objectStore('state').get('workspace')) as Workspace | undefined
+    if (!ws || ws.epoch !== this.workspace.epoch)
+      throw new WorkspaceError('SCOPE', '工作区已重置，请刷新')
+    return tx
+  }
   async get<T>(key: string) {
-    return (await (await this.db).get('state', 'ui:' + key)) as T | undefined
+    return (await (await this.snapshot()).objectStore('state').get('ui:' + key)) as T | undefined
   }
   async put<T>(key: string, value: T) {
     await this.atomic(async (tx) => {
-      await tx.objectStore('state').put(value, 'ui:' + key)
+      if (value === null) await tx.objectStore('state').delete('ui:' + key)
+      else await tx.objectStore('state').put(value, 'ui:' + key)
     })
   }
   async list(folder: string) {
     validPath(folder, true)
-    const db = await this.db
-    if (folder && (await db.get('nodes', folder))?.kind !== 'dir') throw Error('目录不存在：' + folder)
-    const rows = await db.getAllFromIndex('nodes', 'folder', folder, 2001)
+    const nodes = (await this.snapshot()).objectStore('nodes')
+    if (folder && (await nodes.get(folder))?.kind !== 'dir') throw Error('目录不存在：' + folder)
+    const rows = await nodes.index('folder').getAll(folder, 2001)
     if (rows.length > 2000) throw Error('目录超过 2000 项的安全上限')
     return rows
   }
   async read(path: string, maxBytes: number) {
-    const tx = (await this.db).transaction(['nodes', 'bodies'])
+    const tx = await this.snapshot()
     const f = await tx.objectStore('nodes').get(validPath(path))
     if (f?.kind !== 'file') throw Error('文件不存在：' + path)
     if (f.size > Math.min(maxBytes, 2097152)) throw Error('文件超过读取限制，请在设置中调整')
@@ -285,7 +297,9 @@ export class Browser implements WorkspaceAPI {
     return t
   }
   async tasks() {
-    return (await (await this.db).getAll('tasks')).sort((a, b) => b.updated - a.updated)
+    return (await (await this.snapshot()).objectStore('tasks').getAll())
+      .map(readTask)
+      .sort((a, b) => b.updated - a.updated)
   }
   plan(p: Proposal, replace?: Ticket) {
     return this.exclusive(async () => {
@@ -322,6 +336,7 @@ export class Browser implements WorkspaceAPI {
       const tasks = tx.objectStore('tasks'),
         t = await tasks.get(key.id)
       checkTicket(t, key, this.workspace)
+      readTask(t)
       await fn(t, tx)
       t.updated = Date.now()
       await tasks.put(t)
@@ -356,7 +371,9 @@ export class Browser implements WorkspaceAPI {
           })
         }
       }
+      if (command !== 'execute') throw Error('不支持的任务操作')
       const plan = await this.record(key, async (t) => {
+        validate(t.proposal)
         if (t.status !== 'pending') throw Error('该确认已使用或失效')
         t.status = 'queued'
       })

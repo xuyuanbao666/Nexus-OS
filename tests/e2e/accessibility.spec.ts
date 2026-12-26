@@ -117,3 +117,27 @@ test('T02 笔记关闭确认支持取消、放弃和保存，选区不会串到�
   await click(p, 'TCP.md')
   await expect(p.getByRole('heading', { name: '保存再关闭' })).toBeVisible()
 })
+
+test('T02/T06 放弃重建保留未保存草稿，确认重建只重置一次', async ({ page: p }) => {
+  await open(p)
+  await click(p, 'DNS.md')
+  await click(p, '编辑')
+  const note = p.getByLabel('笔记正文')
+  await note.fill('未保存的中文笔记')
+  await click(p, '设置')
+  await click(p, '重建示例工作区')
+  await click(p, '取消')
+  await expect(note).toHaveValue('未保存的中文笔记')
+  let unloads = 0
+  p.on('dialog', async (d) => {
+    unloads++
+    await d.dismiss()
+  })
+  await click(p, '重建示例工作区')
+  await Promise.all([p.waitForEvent('domcontentloaded'), click(p, '重建示例')])
+  await expect(button(p, 'DNS.md')).toBeVisible()
+  expect(unloads).toBe(0)
+  await expect(note).toHaveCount(0)
+  await click(p, 'DNS.md')
+  await expect(p.locator('.article')).toContainText('DNS 域名解析')
+})

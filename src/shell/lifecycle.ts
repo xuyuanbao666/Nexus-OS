@@ -1,4 +1,4 @@
-import { api } from '../adapters'
+import { api, host } from '../adapters'
 import { desk, notify, promptUser, saveDoc, closeApp } from './store'
 import { chat } from './chat'
 import { useTasks } from './taskStore'
@@ -8,6 +8,29 @@ function running() {
   return !!chat().running || useTasks.getState().busy
 }
 const dirty = () => desk().tabs.filter((t) => t.saved !== t.value)
+let reloading = false
+let changing = false
+export async function changeWorkspace(action: () => Promise<unknown>, revokeId?: string) {
+  if (changing || reloading) return
+  if (running()) throw Error('请先停止正在进行的任务，或等待完成后再切换工作区')
+  const files = dirty()
+  if (revokeId === desk().workspace.id && files.length)
+    throw Error('请先保存或放弃当前工作区的文档草稿，再撤回授权')
+  changing = true
+  try {
+    // Confirm dirty drafts are durable before leaving an external workspace.
+    if (host) {
+      for (const file of files)
+        await api.put('draft:' + file.path, { version: file.version, value: file.value })
+    }
+    if (await action()) {
+      reloading = true
+      location.reload()
+    }
+  } finally {
+    changing = false
+  }
+}
 export async function requestClose(id: AppId) {
   if (
     running() &&
@@ -22,9 +45,10 @@ export async function requestClose(id: AppId) {
   await closeApp(id)
 }
 export async function protectExit() {
-  if (!api.native) {
+  const native = host
+  if (!native) {
     window.addEventListener('beforeunload', (e) => {
-      if (running() || dirty().length) {
+      if (!reloading && (running() || dirty().length)) {
         e.preventDefault()
         e.returnValue = true
       }
@@ -34,7 +58,7 @@ export async function protectExit() {
   const { getCurrentWindow } = await import('@tauri-apps/api/window')
   let closing = false
   await getCurrentWindow().onCloseRequested(async (e) => {
-    if (closing || desk().dialog) {
+    if (closing || changing || desk().dialog) {
       e.preventDefault()
       return
     }
@@ -59,7 +83,7 @@ export async function protectExit() {
         return
       }
       const files = dirty()
-      if (!files.length) return
+      if (!files.length) return await native.flush()
       const result = await promptUser({
         title: '保存未完成的编辑？',
         description: files.map((f) => f.path).join('\n') + '\n放弃将清除这些本地草稿。',
@@ -77,6 +101,7 @@ export async function protectExit() {
           return
         }
       }
+      await native.flush()
     } catch {
       e.preventDefault()
       notify('无法安全退出，请检查未保存的文档或任务')

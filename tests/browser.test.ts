@@ -27,3 +27,26 @@ test('T02/T10 沙盒元数据、中文读写和重启后不补样例', async () 
   await expect(api.put('desktop', {})).rejects.toThrow('已重置')
   expect((await second.read(old.path, 1000)).text).toBe(old.text)
 })
+
+test('T06 重建后旧标签页不能读写新沙盒或重放旧确认', async () => {
+  const name = uid(),
+    oldTab = new Browser(name),
+    currentTab = new Browser(name)
+  await oldTab.start()
+  await currentTab.start()
+  const task = await oldTab.plan(makeProposal('新目录', [{ kind: 'mkdir', target: '试验' }]))
+  await currentTab.reset()
+  await currentTab.put('desktop', { theme: 'light' })
+  for (const query of [
+    () => oldTab.list(''),
+    () => oldTab.tasks(),
+    () => oldTab.read('收件箱/DNS.md', 2048),
+    () => oldTab.get('desktop'),
+    () => oldTab.put('desktop', {}),
+    () => oldTab.transition(task, 'execute'),
+  ])
+    await expect(query()).rejects.toThrow('工作区已重置')
+  expect(await currentTab.get('desktop')).toEqual({ theme: 'light' })
+  expect(await currentTab.tasks()).toEqual([])
+  expect((await currentTab.list('')).some((f) => f.path === '试验')).toBe(false)
+})

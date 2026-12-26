@@ -116,14 +116,15 @@ export async function runTask(t: Task, command: Command) {
     const dirty = desk().tabs.find(
       (tab) =>
         tab.value !== tab.saved &&
-        t.proposal.steps.some(
-          (op) =>
-            tab.path === op.target ||
-            (op.kind === 'move' &&
-              (tab.path === op.source ||
-                tab.path.startsWith(op.source + '/') ||
-                tab.path.startsWith(op.target + '/'))),
-        ),
+        ((command === 'execute' && t.proposal.guards.some((g) => g.path === tab.path)) ||
+          t.proposal.steps.some(
+            (op) =>
+              tab.path === op.target ||
+              (op.kind === 'move' &&
+                (tab.path === op.source ||
+                  tab.path.startsWith(op.source + '/') ||
+                  tab.path.startsWith(op.target + '/'))),
+          )),
     )
     if (dirty && command !== 'cancel') throw Error('请先保存或放弃 ' + basename(dirty.path) + ' 的草稿')
     const result = await api.transition(ticket(t), command)

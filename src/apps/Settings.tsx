@@ -1,6 +1,7 @@
 import { useShallow } from 'zustand/react/shallow'
 import { Preferences } from './Preferences'
 import { ModelSettings } from './ModelSettings'
+import { changeWorkspace } from '../shell/lifecycle'
 import { WorkspaceSettings } from './WorkspaceSettings'
 import { useDesk, patch, attempt, promptUser } from '../shell/store'
 import { api } from '../adapters'
@@ -49,7 +50,9 @@ export function Settings() {
       <h3>工作区与权限</h3>
       <div className="row">
         <ShieldCheck />
-        {workspace.name} · {workspace.root}
+        <span className="path grow">
+          {workspace.name} · {workspace.root}
+        </span>
       </div>
       <p className="desc">
         {api.native
@@ -83,8 +86,7 @@ export function Settings() {
                   confirm: '重建示例',
                 })
               ) {
-                await api.reset()
-                location.reload()
+                await changeWorkspace(() => api.reset())
               }
             })
           }
