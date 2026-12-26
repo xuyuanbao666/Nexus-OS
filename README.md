@@ -50,7 +50,7 @@ pnpm dev
 
 - 前端开发使用 Node.js `24.22.3`、pnpm `11.25.0`。缺少 pnpm 可执行 `npm install -g pnpm@11.25.0`。仓库固定了 `pnpm-lock.yaml` 和 `src-tauri/Cargo.lock`。
 - 桌面开发使用 Rust `1.92.0` 或更新的兼容稳定版、Tauri 2 和平台 WebView。通过 rustup 安装 Rust，执行 `rustup toolchain install 1.92.0`，按需用 `rustup override set 1.92.0` 为当前目录选择工具链。
-- **Windows** 安装 Visual Studio 2022 Build Tools，选「使用 C++ 的桌面开发」和 Windows SDK，确保已安装 WebView2 Evergreen Runtime。推荐 `x86_64-pc-windows-msvc` 工具链，打包目标 NSIS。
+- **Windows** 安装 Visual Studio 2022 Build Tools，选「使用 C++ 的桌面开发」和 Windows SDK，确保已安装 WebView2 Evergreen Runtime。推荐 `x86_64-pc-windows-msvc` 工具链，打包目标 NSIS，默认按当前用户安装，提供简体中文和英文。
 - **macOS** 安装 Xcode 命令行工具（`xcode-select --install`），打包目标为应用和 DMG。签名与公证需自己的开发者身份。
 - **Debian / Ubuntu** 需要图形会话、GTK 3、WebKitGTK 4.1、D-Bus 开发库。Linux 测试使用 Debian 13、GTK 3.24、WebKitGTK 2.52。常用依赖可按下面安装，其他平台参考 [Tauri 环境准备](https://v2.tauri.app/start/prerequisites/)。
 
@@ -72,7 +72,7 @@ sudo apt install build-essential curl pkg-config file libssl-dev libdbus-1-dev \
 | `pnpm build` | 类型检查并生成 `dist/`，可用 `pnpm exec vite preview` 本地查看 |
 | `pnpm desktop:build` | 为当前系统编译和打包，产物位于 `src-tauri/target/release/bundle/` |
 
-运行端到端测试前执行 `pnpm exec playwright install chromium`，也可用 `CHROMIUM_PATH` 指定可执行文件。Linux 会优先使用已有的 `/usr/bin/chromium`。本项目测试使用 Chromium 156。桌面与浏览器开发服务器应在两个终端启动。
+运行端到端测试前执行 `pnpm exec playwright install chromium`，也可用 `CHROMIUM_PATH` 指定可执行文件。Linux 会优先使用已有的 `/usr/bin/chromium`。本项目测试使用 Chromium 156。先运行 `pnpm build`，再在 Bash 中执行 `E2E_BUILD=1 pnpm test:e2e` 可改用本机 5175 端口验证构建产物及预览服务器的内容安全策略。桌面与浏览器开发服务器应在两个终端启动。
 
 ## 模型与隐私
 
@@ -96,6 +96,6 @@ sudo apt install build-essential curl pkg-config file libssl-dev libdbus-1-dev \
 - **预览已失效或文件同名**　检查提示的路径，重新生成预览或更改名称。保存冲突可以另存为。撤销遇到用户修改、源位置占用或目标移走会保留现有文件。
 - **模型连接失败**　检查服务根地址、模型名称、凭据、限流和超时。本机连接只用回环地址，云端须 HTTPS。可主动切回离线规则。
 - **环境缺少 GTK 或显示服务**　仍可运行浏览器预览和 `pnpm test:native`。原生开发需要图形会话与完整 WebKitGTK 运行库。
-- **文件未显示或读入失败**　禁止越界路径、软链接、目录联接和特殊文件。文本默认上限 512 KiB，可在设置中调至 2 MiB。单个目录最多列出 2,000 项，单次计划最多 50 项变更。
+- **文件未显示或读入失败**　禁止越界路径、软链接、目录联接和特殊文件。文本默认上限 512 KiB，可在设置中调至 2 MiB。单个目录最多列出 2,000 项，单次计划最多 50 项变更。桌面移动单个文件上限 16 MiB，移动目录会核对所有下级条目，限 2,000 项和合计 32 MiB。
 
 [开发与验证进度](docs/PROGRESS.md) · [运行截图](docs/screenshots)
