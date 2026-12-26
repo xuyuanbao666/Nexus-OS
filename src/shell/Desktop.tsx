@@ -1,9 +1,10 @@
+import { useShallow } from 'zustand/react/shallow'
 import { usePlugins } from './plugins'
 import { useTasks } from './taskStore'
 import { useChat } from './chat'
 import { labels } from '../domain/models'
 import { useModels } from '../shell/models'
-import { lazy, Suspense, useState, useEffect, type ComponentType } from 'react'
+import { lazy, memo, Suspense, useState, useEffect, type ComponentType } from 'react'
 import { Bell, Search, HardDrive, Globe2, CheckCheck, ChevronDown } from 'lucide-react'
 import { api } from '../adapters'
 import { Files } from '../apps/Files'
@@ -19,17 +20,18 @@ import { screenSize } from './geometry'
 import { Commands } from './Commands'
 import { Window } from './Window'
 
+const Background = memo(Wallpaper)
 const Workflow = lazy(() => import('../apps/Workflow').then((m) => ({ default: m.Workflow })))
 const Workbench = lazy(() => import('../apps/Workbench').then((m) => ({ default: m.Workbench })))
 const Center = lazy(() => import('../apps/Center').then((m) => ({ default: m.Center })))
 const Focus = lazy(() => import('../apps/Center').then((m) => ({ default: m.Focus })))
 const Stats = lazy(() => import('../apps/Center').then((m) => ({ default: m.Stats })))
 const apps: Record<AppId, ComponentType> = {
-  files: Files,
-  assistant: Assistant,
-  settings: Settings,
-  tasks: Tasks,
-  notes: Notes,
+  files: memo(Files),
+  assistant: memo(Assistant),
+  settings: memo(Settings),
+  tasks: memo(Tasks),
+  notes: memo(Notes),
   workflow: Workflow,
   code: Workbench,
   center: Center,
@@ -55,7 +57,9 @@ function Top() {
   const pending = useTasks((s) => s.tasks.filter((t) => t.status === 'pending').length)
   const busy = useTasks((s) => s.busy)
   const running = useChat((s) => s.running)
-  const { workspace, windows, notifications } = useDesk(),
+  const { workspace, windows, notifications } = useDesk(
+      useShallow(({ workspace, windows, notifications }) => ({ workspace, windows, notifications })),
+    ),
     current = active(windows)
   return (
     <header className="top">
@@ -81,7 +85,12 @@ function Top() {
           {busy ? '执行中' : running ? '生成中' : pending + ' 项待确认'}
         </button>
       )}
-      <button className="cmd" title="命令面板" onClick={() => patch({ overlay: 'commands' })}>
+      <button
+        className="cmd"
+        aria-label="命令面板"
+        title="命令面板"
+        onClick={() => patch({ overlay: 'commands' })}
+      >
         <Search />
         <kbd>{navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'} K</kbd>
       </button>
@@ -130,7 +139,18 @@ function Dock() {
 }
 export function Desktop() {
   usePlugins((s) => s.installed)
-  const { prefs, windows, dialog, overlay, toast, notifications, loading, error } = useDesk()
+  const { prefs, windows, dialog, overlay, toast, notifications, loading, error } = useDesk(
+    useShallow(({ prefs, windows, dialog, overlay, toast, notifications, loading, error }) => ({
+      prefs,
+      windows,
+      dialog,
+      overlay,
+      toast,
+      notifications,
+      loading,
+      error,
+    })),
+  )
   const [screen, setScreen] = useState(screenSize)
   const [light, setLight] = useState(matchMedia('(prefers-color-scheme: light)').matches)
   useEffect(() => {
@@ -163,6 +183,15 @@ export function Desktop() {
         e.preventDefault()
         openApp(registry[Number(key) - 1].id)
       } else if (key === 'escape') {
+        if (
+          !desk().overlay &&
+          !desk().toast &&
+          window.innerWidth < 960 &&
+          active(desk().windows) === 'assistant'
+        )
+          patch({
+            windows: desk().windows.map((w) => (w.id === 'assistant' ? { ...w, minimized: true } : w)),
+          })
         patch({ overlay: undefined, toast: '' })
       }
     }
@@ -183,7 +212,7 @@ export function Desktop() {
       data-reduce={prefs.reduced}
       lang={prefs.locale}
     >
-      <Wallpaper />
+      <Background />
       {loading ? (
         <div className="empty">
           {error || '正在打开工作区…'}
@@ -250,7 +279,7 @@ export function Desktop() {
             </button>
           )}
           <TaskDialog />
-          {dialog && <Prompt />}
+          {dialog && <Prompt key={dialog.title} />}
         </>
       )}
     </div>

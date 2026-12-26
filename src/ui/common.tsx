@@ -93,6 +93,24 @@ export function Modal({
       ref={ref}
       aria-label={title}
       className={wide ? 'wide' : ''}
+      onKeyDown={(e) => {
+        if (e.key !== 'Tab') return
+        const items = [
+          ...e.currentTarget.querySelectorAll<HTMLElement>(
+            'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex="0"]',
+          ),
+        ].filter((el) => el.getClientRects().length > 0)
+        const first = items[0],
+          last = items.at(-1)
+        if (!first || !last) return
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault()
+          last.focus()
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault()
+          first.focus()
+        }
+      }}
       onCancel={(e) => {
         e.preventDefault()
         close()

@@ -10,6 +10,7 @@ export interface Frame extends Rect {
   id: AppId
   mode: Mode
   minimized: boolean
+  automatic?: boolean
 }
 export type Screen = { w: number; h: number }
 export const screenSize = () => ({ w: window.innerWidth, h: window.innerHeight })
@@ -18,6 +19,7 @@ export function limits(s: Screen) {
   return { x: 8, y: 43, w: s.w - 16, h: Math.max(150, s.h - 137) }
 }
 export function initialFrame(id: AppId, s: Screen): Frame {
+  if (compact(s)) return initialFrame(id, { w: 1280, h: 720 })
   const gap = Math.max(20, Math.round(s.w * 0.019)),
     total = Math.min(1550, Math.round(s.w * (s.w < 1200 ? 0.94 : 0.89)))
   const margin = Math.round((s.w - total) / 2),
@@ -27,7 +29,7 @@ export function initialFrame(id: AppId, s: Screen): Frame {
   const w =
     id === 'assistant'
       ? aw
-      : id === 'files'
+      : id === 'files' || id === 'notes'
         ? total - gap - aw
         : Math.min(s.w - 60, id === 'tasks' ? 620 : 810)
   const x =
@@ -36,6 +38,7 @@ export function initialFrame(id: AppId, s: Screen): Frame {
     id,
     mode: 'normal',
     minimized: false,
+    automatic: true,
     x,
     y: Math.round(section.y + (section.h - h) / 2),
     h,
@@ -54,8 +57,11 @@ export function clamp(r: Rect, s: Screen, id: AppId) {
   }
 }
 export function resolve(f: Frame, s: Screen): Rect {
-  if (compact(s)) return { x: 6, y: 40, w: s.w - 12, h: s.h - 118 }
-  if (f.mode === 'normal') return clamp(f, s, f.id)
+  if (compact(s)) {
+    const w = f.id === 'assistant' ? Math.min(460, s.w - 12) : s.w - 12
+    return { x: s.w - 6 - w, y: 40, w, h: Math.max(130, s.h - 118) }
+  }
+  if (f.mode === 'normal') return clamp(f.automatic ? initialFrame(f.id, s) : f, s, f.id)
   const m = limits(s)
   if (f.mode === 'max') return m
   const w = Math.floor((m.w - 8) / 2)

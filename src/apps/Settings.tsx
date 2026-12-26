@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/react/shallow'
 import { Preferences } from './Preferences'
 import { ModelSettings } from './ModelSettings'
 import { WorkspaceSettings } from './WorkspaceSettings'
@@ -5,7 +6,7 @@ import { useDesk, patch, attempt, promptUser } from '../shell/store'
 import { api } from '../adapters'
 import { Moon, Sun, Monitor, ShieldCheck, RefreshCcw } from 'lucide-react'
 export function Settings() {
-  const { prefs, workspace } = useDesk()
+  const { prefs, workspace } = useDesk(useShallow(({ prefs, workspace }) => ({ prefs, workspace })))
   return (
     <div className="scroll fill settings-panel">
       <h3>外观</h3>

@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/react/shallow'
 import { remember, usePreferences, setPreferences, relevantMemories } from '../shell/preferences'
 import { BookmarkPlus, Brain } from 'lucide-react'
 import { labels } from '../domain/models'
@@ -90,7 +91,14 @@ function Bubble({ message: m }: { message: Message }) {
 }
 export function Assistant() {
   const mode = useModels((s) => s.mode)
-  const { workspace, input, selected, contextualText } = useDesk()
+  const { workspace, input, selected, contextualText } = useDesk(
+    useShallow(({ workspace, input, selected, contextualText }) => ({
+      workspace,
+      input,
+      selected,
+      contextualText,
+    })),
+  )
   const { threads, current, running, stream, progress } = useChat()
   const messages = threads.find((c) => c.id === current)?.messages
   const { memories, ignore } = usePreferences()

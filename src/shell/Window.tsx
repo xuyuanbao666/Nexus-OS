@@ -34,12 +34,22 @@ export function Window({
       dy = e.clientY - drag.y
     if (!drag.edge && drag.frame.mode !== 'normal') {
       if (Math.abs(dx) + Math.abs(dy) < 6) return
-      const f = { ...frame, mode: 'normal' as const, x: e.clientX - frame.w / 2, y: e.clientY - 18 }
+      const f = {
+        ...frame,
+        automatic: false,
+        mode: 'normal' as const,
+        x: e.clientX - frame.w / 2,
+        y: e.clientY - 18,
+      }
       setDrag({ ...drag, x: e.clientX, y: e.clientY, frame: f })
       updateFrame(id, f)
       return
     }
-    updateFrame(id, { ...resize(drag.frame, drag.edge, dx, dy, screen), mode: 'normal' })
+    updateFrame(id, {
+      ...resize(drag.frame, drag.edge, dx, dy, screen),
+      mode: 'normal',
+      automatic: false,
+    })
     if (!drag.edge)
       setSnap(
         e.clientX < 15
@@ -60,15 +70,31 @@ export function Window({
     updateFrame(id, { mode: mode === 'normal' ? 'max' : 'normal' })
   }
   const { x, y, w, h } = resolve(frame, screen)
-  const hidden = frame.minimized || (small && !focused)
+  const underDrawer = useDesk(
+    (s) =>
+      small &&
+      screen.w > 472 &&
+      active(s.windows) === 'assistant' &&
+      s.windows.filter((w) => !w.minimized).at(-2)?.id === id,
+  )
+  const hidden = frame.minimized || (small && !focused && !underDrawer)
   const rect = snap && resolve({ ...frame, mode: snap }, screen)
   return (
     <>
       {rect && (
         <div className="snap" style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }} />
       )}
+      {small && focused && id === 'assistant' && screen.w > 472 && (
+        <button
+          className="drawer-backdrop"
+          aria-label="收起助手"
+          onClick={() => updateFrame('assistant', { minimized: true })}
+        />
+      )}
       <section
         hidden={hidden}
+        inert={underDrawer}
+        aria-hidden={underDrawer || undefined}
         aria-label={info.title + '窗口'}
         onPointerDownCapture={() => {
           if (!focused) openApp(id)
@@ -79,7 +105,13 @@ export function Window({
         onPointerMove={move}
         onPointerUp={end}
         onPointerCancel={end}
-        style={{ left: x, top: y, width: w, height: h, zIndex: index + 2 }}
+        style={{
+          left: x,
+          top: y,
+          width: w,
+          height: h,
+          zIndex: small && id === 'assistant' ? 32 : index + 2,
+        }}
         className={`window win-${id} ${focused ? 'focused' : ''} ${drag ? 'dragging' : ''}`}
       >
         <div

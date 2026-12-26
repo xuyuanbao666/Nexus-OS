@@ -487,3 +487,29 @@
     display: none;
   }
 }
+
+@media (max-width: 959px) {
+  .drawer-backdrop {
+    position: absolute;
+    inset: 36px 0 76px;
+    z-index: 31;
+    background: #040d1b77;
+    border-radius: 0;
+  }
+  .win-assistant {
+    animation: drawer-in 180ms ease-out;
+  }
+}
+@keyframes drawer-in {
+  from {
+    transform: translateX(26px);
+    opacity: 0.5;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+:is([data-theme='light'], .system-light) .welcome .aura {
+  filter: saturate(1.2) brightness(0.78);
+}

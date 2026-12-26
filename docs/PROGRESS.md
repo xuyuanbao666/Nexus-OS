@@ -46,3 +46,9 @@
 - 通过真实 Tauri 窗口签发归档 v1，在示例目录外部编辑 DNS.md，点击确认后四个文件均留在收件箱。重新生成 v2 后执行成功，移动后的 DNS 保留新增内容。见 screenshots/native-linux-preview.png 和 native-linux-stale.png。
 - 模拟窗口管理器发出原生关闭请求，未保存编辑时选择取消会留下窗口。再次关闭，选「全部保存」后进程退出，在磁盘找到了新内容。见 screenshots/native-linux-unsaved.png。
 - Windows GNU 目标在 Linux 交叉编译成功，试打 NSIS 包并检查包含主程序与 WebView2Loader.dll，未在 Windows 安装。下一步验证最终构建、键盘操作与更多失败路径。
+
+### M6 · 布局与打包环境
+
+- 1280×720 亮色主题打开索引时，原来的固定宽度会盖住助手左侧。笔记与文件改为共用左侧栏宽度。未手动调整的窗口随视口重排。平板宽度悬浮抽屉，底层应用不可获得焦点。
+- accessibility.spec.ts 三项通过，覆盖命令搜索与上下键、Tab 循环与 Escape 还原焦点、空搜索、调整尺寸、未保存确认、引用选区的清除。Vitest 23 项通过。构建后的浏览器预览单独通过归档与 QuickJS 两项。
+- 已从 Linux deb 解包启动主程序。在该原生窗口显式复制三篇文档并运行离线字数模板，忽略空白的 Unicode 字符数依次为 100、98、106，与独立统计一致。见 screenshots/native-linux-package-quickjs.png。后续修改仍需最终打包。

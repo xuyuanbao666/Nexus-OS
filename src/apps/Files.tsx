@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/react/shallow'
 import { FileActions } from './FileActions'
 import { useEffect, useState } from 'react'
 import {
@@ -26,7 +27,7 @@ import { attempt, navigate, openDoc, openApp, patch, desk, useDesk, notify } fro
 import { IconButton, FileIcon } from '../ui/common'
 type Location = 'folder' | 'recent' | 'stars'
 function Branch({ path, go, depth = 0 }: { path: string; go: (p: string) => void; depth?: number }) {
-  const { folder, revision } = useDesk(),
+  const { folder, revision } = useDesk(useShallow(({ folder, revision }) => ({ folder, revision }))),
     [expanded, toggle] = useState(depth === 0 || folder.startsWith(path + '/') || path === '学习')
   const [children, set] = useState<string[]>([])
   useEffect(() => {
@@ -64,7 +65,17 @@ function Branch({ path, go, depth = 0 }: { path: string; go: (p: string) => void
   )
 }
 export function Files() {
-  const { folder, entries, selected, view, stars, recent, error } = useDesk()
+  const { folder, entries, selected, view, stars, recent, error } = useDesk(
+    useShallow(({ folder, entries, selected, view, stars, recent, error }) => ({
+      folder,
+      entries,
+      selected,
+      view,
+      stars,
+      recent,
+      error,
+    })),
+  )
   const [query, search] = useState(''),
     [section, setSection] = useState<Location>('folder')
   const [sort, setSort] = useState(''),

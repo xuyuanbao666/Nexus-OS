@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/react/shallow'
 import { useEffect } from 'react'
 import { createFile } from './FileActions'
 import { desk, maxBytes, promptUser, active } from '../shell/store'
@@ -37,7 +38,7 @@ export function SafeMarkdown({ value, path }: { value: string; path?: string }) 
   )
 }
 export function Notes() {
-  const { tabs, activeDoc } = useDesk(),
+  const { tabs, activeDoc } = useDesk(useShallow(({ tabs, activeDoc }) => ({ tabs, activeDoc }))),
     t = tabs.find((x) => x.path === activeDoc)
   const focused = useDesk((s) => active(s.windows) === 'notes')
   useEffect(() => {
