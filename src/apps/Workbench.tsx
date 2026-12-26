@@ -189,7 +189,13 @@ export function Workbench() {
             停止
           </button>
         )}
-        <button className="btn" disabled={!!busy || !source} onClick={() => attempt(save)}>
+        <button
+          className="btn"
+          data-save=""
+          aria-keyshortcuts="Control+S Meta+S"
+          disabled={!!busy || !source}
+          onClick={() => attempt(save)}
+        >
           <Save />
           保存代码
         </button>

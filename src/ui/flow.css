@@ -1,3 +1,6 @@
+.flows .dirty-save {
+  color: var(--accent);
+}
 .flows > .bar {
   flex-wrap: wrap;
 }

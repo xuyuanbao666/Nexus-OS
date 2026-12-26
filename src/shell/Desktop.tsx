@@ -175,9 +175,20 @@ export function Desktop() {
           e.preventDefault()
           patch({ overlay: 'commands' })
         }
-        if (key === 's' && active(desk().windows) === 'notes' && desk().activeDoc) {
-          e.preventDefault()
-          void saveDoc()
+        if (key === 's') {
+          const id = active(desk().windows)
+          if (id === 'notes' && desk().activeDoc) {
+            e.preventDefault()
+            void saveDoc()
+          } else if (id === 'workflow' || id === 'code') {
+            const save = document.querySelector<HTMLButtonElement>(
+              `.win-${id} button[data-save]:enabled`,
+            )
+            if (save) {
+              e.preventDefault()
+              if (!e.repeat) save.click()
+            }
+          }
         }
       } else if (e.altKey && !e.metaKey && !e.ctrlKey && /^[1-5]$/.test(key)) {
         e.preventDefault()

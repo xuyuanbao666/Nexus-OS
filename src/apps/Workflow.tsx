@@ -18,6 +18,8 @@ import {
 import { api } from '../adapters'
 import {
   ports,
+  maxNodes,
+  readWorkflow,
   trial,
   template,
   makeNode,
@@ -60,7 +62,10 @@ function Canvas({
   const width = Math.max(402, ...flow.nodes.map((n) => n.x + 224)),
     height = Math.max(414, ...flow.nodes.map((n) => n.y + 114))
   function connect(to: string) {
-    if (!wiring) return notify('先点击起始节点的输出端口')
+    if (!wiring || !flow.nodes.some((n) => n.id === wiring)) {
+      wire('')
+      return notify('先点击起始节点的输出端口')
+    }
     if (wiring === to) return notify('不能连接自身')
     if (flow.edges.some((l) => l.from === wiring || l.to === to)) return notify('端口已连接，请先断开')
     set({ ...flow, edges: [...flow.edges, { from: wiring, to }] })
@@ -78,8 +83,8 @@ function Canvas({
           const box = e.currentTarget.getBoundingClientRect()
           const node = makeNode(
             key,
-            Math.max(0, e.clientX - box.left - 94),
-            Math.max(12, e.clientY - box.top - 34),
+            Math.min(3000, Math.max(0, e.clientX - box.left - 94)),
+            Math.min(3000, Math.max(12, e.clientY - box.top - 34)),
           )
           set({ ...flow, nodes: [...flow.nodes, node] })
           pick(node.id)
@@ -87,8 +92,9 @@ function Canvas({
       >
         <svg width={width} height={height} className="wires" aria-hidden="true">
           {flow.edges.map((edge) => {
-            const a = flow.nodes.find((n) => n.id === edge.from)!,
-              b = flow.nodes.find((n) => n.id === edge.to)!
+            const a = flow.nodes.find((n) => n.id === edge.from),
+              b = flow.nodes.find((n) => n.id === edge.to)
+            if (!a || !b) return null
             const x = a.x + 98,
               y = a.y + 70,
               xx = b.x + 98,
@@ -164,23 +170,58 @@ export function Workflow() {
     [id, pick] = useState('')
   const [preview, show] = useState<Proposal>(),
     [error, fail] = useState(''),
-    [busy, wait] = useState(false)
+    [busy, wait] = useState(false),
+    [ready, loaded] = useState(false),
+    [dirty, mark] = useState(false)
   useEffect(() => {
     attempt(async () => {
-      const stored = await api.get<Flow[]>('workflows')
-      if (stored?.length) {
-        edit(stored[0])
+      try {
+        const savedFlows = (await api.get<Flow[]>('workflows')) ?? []
+        const stored = savedFlows.map(readWorkflow)
         remember(stored)
+        if (stored.length) edit(stored[0])
+        const draft = await api.get<Flow>('workflowDraft')
+        if (draft) {
+          edit(readWorkflow(draft))
+          mark(true)
+        }
+      } catch (e) {
+        fail(errorText(e))
+      } finally {
+        loaded(true)
       }
     })
   }, [])
   const selected = flow.nodes.find((n) => n.id === id)
-  function set(next: Flow) {
+  function set(next: Flow, modified = true) {
+    if (next.nodes.length > maxNodes) return fail('每个工作流最多 ' + maxNodes + ' 个节点')
     edit(next)
+    mark(modified)
     fail('')
+    attempt(() =>
+      api.put('workflowDraft', modified ? { ...next, name: next.name.trim() || '未命名工作流' } : null),
+    )
+  }
+  async function switchFlow(key: string) {
+    if (
+      dirty &&
+      !(await promptUser({
+        title: '切换工作流？',
+        description: '尚未保存的流程修改将丢失。',
+        confirm: '放弃修改',
+        danger: true,
+      }))
+    )
+      return
+    set(
+      saved.find((f) => f.id === key) ??
+        (key === 'new' ? { name: '新工作流', id: uid(), nodes: [], edges: [] } : template()),
+      false,
+    )
+    pick('')
   }
   function add(type: NodeType) {
-    const node = makeNode(type, 36, Math.max(25, ...flow.nodes.map((n) => n.y + 106)))
+    const node = makeNode(type, 36, Math.min(3000, Math.max(25, ...flow.nodes.map((n) => n.y + 106))))
     set({ ...flow, nodes: [...flow.nodes, node] })
     pick(node.id)
     requestAnimationFrame(() =>
@@ -197,11 +238,13 @@ export function Workflow() {
   }
   async function save(copy = false) {
     if (!flow.name.trim()) throw Error('请输入流程名称')
-    const next = copy ? { ...flow, id: uid(), name: flow.name + ' 副本' } : flow
+    const next = readWorkflow(
+      copy ? { ...flow, id: uid(), name: flow.name.slice(0, 57) + ' 副本' } : flow,
+    )
     const list = [next, ...saved.filter((s) => s.id !== next.id)]
     await api.put('workflows', list)
     remember(list)
-    set(next)
+    set(next, false)
     notify('工作流已保存')
   }
   async function run(write: boolean) {
@@ -218,6 +261,7 @@ export function Workflow() {
       wait(false)
     }
   }
+  if (!ready) return <div className="empty">正在载入工作流…</div>
   return (
     <div className="fill column flows">
       <div className="bar">
@@ -226,14 +270,12 @@ export function Workflow() {
           value={saved.some((f) => f.id === flow.id) ? flow.id : ''}
           onChange={(e) => {
             const key = e.target.value
-            set(
-              saved.find((f) => f.id === key) ??
-                (key === 'new' ? { name: '新工作流', id: uid(), nodes: [], edges: [] } : template()),
-            )
-            pick('')
+            attempt(() => switchFlow(key))
           }}
         >
-          <option value="">未保存</option>
+          <option value="" disabled>
+            未保存
+          </option>
           <option value="template">每周学习模板</option>
           <option value="new">空白流程</option>
           {saved.map((f) => (
@@ -249,8 +291,13 @@ export function Workflow() {
           maxLength={60}
           onChange={(e) => set({ ...flow, name: e.target.value })}
         />
-        <IconButton label="保存工作流" onClick={() => attempt(() => save())}>
-          <Save />
+        <IconButton
+          label="保存工作流"
+          data-save=""
+          aria-keyshortcuts="Control+S Meta+S"
+          onClick={() => attempt(() => save())}
+        >
+          <Save className={dirty ? 'dirty-save' : undefined} />
         </IconButton>
         <IconButton label="复制工作流" onClick={() => attempt(() => save(true))}>
           <Copy />

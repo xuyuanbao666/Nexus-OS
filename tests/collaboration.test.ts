@@ -92,3 +92,18 @@ test('T12 C 循环、类型、缺失输入阻断，试运行无计划，可重�
   const [restored] = (await next.get<(typeof f)[]>('workflows'))!
   expect((await trial(next, restored, [], 1024)).steps).toEqual(first.steps)
 })
+
+test('T12 C 拒绝空编号、悬空连线、重复节点和超过角色日志容量的工作流', () => {
+  const flow = template()
+  const nodes = flow.nodes
+  expect(() =>
+    validateWorkflow({ ...flow, nodes: [{ ...nodes[0], id: '' }, ...nodes.slice(1)] }),
+  ).toThrow('格式无效')
+  expect(() => validateWorkflow({ ...flow, edges: [{ from: nodes[0].id, to: '已删除' }] })).toThrow(
+    '节点不存在',
+  )
+  expect(() => validateWorkflow({ ...flow, nodes: [...nodes, nodes[0]] })).toThrow('编号重复')
+  expect(() =>
+    validateWorkflow({ ...flow, nodes: Array.from({ length: 17 }, () => ({ ...nodes[0], id: uid() })) }),
+  ).toThrow('格式无效')
+})

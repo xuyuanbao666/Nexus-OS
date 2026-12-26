@@ -24,7 +24,7 @@ async function execute(source: string, input: string) {
         let out='',error=''
         const render=x=>typeof x==='string'?x:JSON.stringify(x)
         function append(s,line){
-          if(s.length+line.length>16384)throw Error('输出超过 16 Ki 字符')
+          if(s.length+line.length+1>16384)throw Error('输出超过 16 Ki 字符')
           return s+line+'\\n'
         }
         globalThis.console=Object.freeze({
@@ -39,7 +39,9 @@ async function execute(source: string, input: string) {
       const result = vm.evalCode(source, 'program.js', { type: 'global' })
       if (result.error) {
         const message = result.error.consume((err) => vm.getString(err).slice(0, 2048))
-        throw Error(timeout ? '运行超时，已停止' : message)
+        if (timeout) throw Error('运行超时，已停止')
+        if (/out of memory|allocation failed/i.test(message)) throw Error('超出 16 MiB 内存上限，已停止')
+        throw Error(message || '程序执行失败')
       }
       result.value.dispose()
       const read = (err: boolean) =>

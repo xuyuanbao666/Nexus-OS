@@ -20,21 +20,22 @@ export const ports = {
 } as const
 export type NodeType = keyof typeof ports
 export const nodeTypes = Object.keys(ports) as NodeType[]
+export const maxNodes = 16
 const schema = z.strictObject({
   id: z.string().min(1),
   name: z.string().trim().min(1).max(60),
   nodes: z
     .array(
       z.strictObject({
-        id: z.string(),
+        id: z.string().min(1),
         type: z.enum(nodeTypes),
         x: z.number().min(0).max(3000),
         y: z.number().min(0).max(3000),
         value: z.string().max(500),
       }),
     )
-    .max(32),
-  edges: z.array(z.strictObject({ from: z.string(), to: z.string() })).max(32),
+    .max(maxNodes),
+  edges: z.array(z.strictObject({ from: z.string().min(1), to: z.string().min(1) })).max(maxNodes),
 })
 export type Workflow = z.infer<typeof schema>
 export type Node = Workflow['nodes'][number]
@@ -50,16 +51,23 @@ export function template() {
     edges: nodes.slice(1).map((n, i) => ({ from: nodes[i].id, to: n.id })),
   }
 }
-export function validateWorkflow(flow: Workflow): Node[] {
-  const parsed = schema.safeParse(flow)
+// Saved drafts may be incomplete. Structural errors must still be rejected
+// before drawing the canvas, including broken references and duplicate IDs.
+export function readWorkflow(value: unknown): Workflow {
+  const parsed = schema.safeParse(value)
   if (!parsed.success) throw Error('工作流格式无效，请检查名称、参数与节点数量')
   const { nodes, edges } = parsed.data
+  const ids = new Set(nodes.map((n) => n.id))
+  if (ids.size !== nodes.length) throw Error('节点编号重复')
+  if (edges.some((e) => !ids.has(e.from) || !ids.has(e.to))) throw Error('连接的节点不存在')
+  return parsed.data
+}
+export function validateWorkflow(flow: Workflow): Node[] {
+  const { nodes, edges } = readWorkflow(flow)
   const lookup = new Map(nodes.map((n) => [n.id, n])),
     out = new Map<string, string>(),
     input = new Set<string>()
-  if (lookup.size !== nodes.length) throw Error('节点编号重复')
   for (const edge of edges) {
-    if (!lookup.has(edge.from) || !lookup.has(edge.to)) throw Error('连接的节点不存在')
     if (out.has(edge.from) || input.has(edge.to)) throw Error('当前版本每个端口只能连接一次')
     out.set(edge.from, edge.to)
     input.add(edge.to)
@@ -83,7 +91,8 @@ export function validateWorkflow(flow: Workflow): Node[] {
   let node = nodes.find((n) => n.type === 'select')
   while (node) {
     ordered.push(node)
-    node = lookup.get(out.get(node.id) ?? '')
+    const next = out.get(node.id)
+    node = next ? lookup.get(next) : undefined
   }
   if (!ordered.length || ordered.length !== nodes.length || !ordered.some((n) => n.type === 'write'))
     throw Error('需要一条完整路径，包括选择、提取、索引、确认和写入')
