@@ -28,6 +28,15 @@ test('T09 模型只能提出授权范围内的建议，预览不会落盘', asyn
   const move = { tool: 'files.move', args: { sources: paths, destination: '学习' } }
   const index = { tool: 'notes.createIndex', args: { inputs: ['学习/TCP.md'], output: '学习/笔记.md' } }
   const plan = (...actions: unknown[]) => JSON.stringify({ schemaVersion: 1, goal: '整理', actions })
+  await expect(interpret(db, plan(move), paths, 1024, '生成索引，不要移动原文件')).rejects.toThrow(
+    '冲突',
+  )
+  await expect(interpret(db, plan(move, index), paths, 1024, '移到学习，不要生成索引')).rejects.toThrow(
+    '冲突',
+  )
+  expect(
+    (await interpret(db, plan(move), paths, 1024, '移到学习，不要生成索引')).proposal?.steps,
+  ).toHaveLength(1)
   for (const raw of [
     'invalid',
     plan({ tool: 'process.run', args: {} }),

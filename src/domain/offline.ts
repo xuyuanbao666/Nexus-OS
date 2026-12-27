@@ -28,19 +28,61 @@ export type Reply = {
 const toFolder =
   /(?:转移到|移(?:动|入)?到|移动至|转到|移入|放到|放进|归档(?:到|至|进)|整理(?:到|至)|存到|保存到|放入|挪到|搬到|归入|移至|收进|分类到|转入)/
 
+// Keep offsets into the original request, but never read a quoted path as an action.
+function commandText(q: string) {
+  return q.replace(/[「『“"《][^」』”"》]+[」』”"》]/g, (s) => ' '.repeat(s.length))
+}
+
+const targetEnd = /\s|，|。|；|,|;|！|？|并且?|然后|同时|再生成|后生成|但(?:是)?(?=不|别|无需)/
+const negative =
+  /不要|不用|不需要|不必|无需|无须|不想|不允许|禁止|(?<![识分区特个])别|勿|避免|不\s*(?:再)?(?:做|建|生成|制作|创建|新建|添加|建立)?(?:复习)?\s*$/
+
+export function noteActions(q: string) {
+  let text = commandText(q)
+  const to = toFolder.exec(text)
+  if (to) {
+    const from = to.index + to[0].length
+    const name = text.slice(from).split(targetEnd, 1)[0]
+    text = text.slice(0, from) + ' ' + text.slice(from + name.length)
+  }
+  const requested = new Set<'move' | 'index'>()
+  const excluded = new Set<'move' | 'index'>()
+  const actions =
+    /(索引|目录清单|链接清单|汇总)|归档|移动|挪到|移到|移入|放进|转移到|放到|整理到|整理至|移至|放入|转到|搬到|归入|收进|转入|分类/g
+  let start = 0
+  let denied = false
+  for (const match of text.matchAll(actions)) {
+    // Share a negation across a list ("不移动或生成索引"), never across independent clauses.
+    const between = text.slice(start, match.index)
+    const prefix = between.split(/[，。；,;！？\n]|但是|然后/).at(-1) ?? ''
+    denied =
+      negative.test(prefix) ||
+      (denied &&
+        /^(?:原?文件|笔记)?\s*(?:或(?:者)?|和|、|及|以及|并且?)\s*(?:生成|创建|新建)?$/.test(between))
+    const action = match[1] ? 'index' : 'move'
+    if (denied) excluded.add(action)
+    else requested.add(action)
+    start = match.index + match[0].length
+  }
+  return {
+    move: requested.has('move'),
+    index: requested.has('index'),
+    forbidMove: excluded.has('move'),
+    forbidIndex: excluded.has('index'),
+    conflict: [...requested].some((action) => excluded.has(action)),
+    onlyNegative: excluded.size > 0 && !requested.size,
+  }
+}
+
 export function destination(q: string) {
   const action =
-    toFolder.exec(q) ??
+    toFolder.exec(commandText(q)) ??
     /(?:归档|整理|移动|放|移|挪)(?:[^，。；,;]{1,100}?(?:文档|笔记|资料|文件))?(?:到|至)/.exec(q) ??
     /归档(?=\s*[「『“"《])/.exec(q)
   if (!action) return
   const rest = q.slice(action.index + action[0].length).replace(/^\s*(?:文件夹|目录)?\s*/, '')
   const quoted = rest.match(/^[「『“"《]([^」』”"》]+)[」』”"》]/)?.[1]
-  const target =
-    quoted ??
-    rest
-      .split(/(?:\s|，|。|；|,|;|！|？|并且?|然后|同时|再生成|后生成)/)[0]
-      .replace(/(?<!根)(?:目录|文件夹)$/, '')
+  const target = quoted ?? rest.split(targetEnd, 1)[0].replace(/(?<!根)(?:目录|文件夹)$/, '')
   if (target === '根目录' || target === '/') return ''
   if (
     !target ||
@@ -51,14 +93,16 @@ export function destination(q: string) {
 }
 
 function sourcePhrase(q: string) {
-  return q.split(toFolder, 1)[0]
+  const target = toFolder.exec(commandText(q))
+  return target ? q.slice(0, target.index) : q
 }
 export function sourceFolder(q: string, fallback: string) {
   const source = sourcePhrase(q)
   const match = source.match(
-    /(?:^|把|将|从|整理|在|归档)\s*(?:[「『“"《]([^」』”"》]+)[」』”"》]|([^「」“”"\\，, ]+?))(?:目录|文件夹)?(?:里|中|下)(?:的)?/,
+    /(?:(?:请帮我|帮我|请|麻烦你?)?只?(?:把|将|从|整理|在|归档|给|为)|^)\s*(?:[「『“"《]([^」』”"》]+)[」』”"》]|([^「」『』《》“”"\\，,。；;！\s]+?))(?:目录|文件夹)?(?:里|中|下)(?:的)?/,
   )
-  const path = match?.[1] ?? match?.[2]?.replace(/^(?:请|帮我|请帮我)?(?:把|将|从|整理|在|归档)/, '')
+  if (match?.[1]) return match[1] === '根目录' ? '' : validPath(match[1])
+  const path = match?.[2]
   if (path === '根目录' || (path === '根' && source.includes('根目录'))) return ''
   if (path && !/^(当前|这里|选|所选|目|选定|选中|这几|我选)/.test(path)) return validPath(path)
   if (source.includes('收件箱')) return '收件箱'
@@ -113,6 +157,7 @@ export function topicOf(q: string) {
     )?.[1]
   if (
     !s ||
+    (negative.test(s) && /移|归档|整理/.test(s)) ||
     /^(这些|所选|选中|选择|所有|全部|我的|当前|的|选中的|这几份|选定的|工作区|给|为|用|从|几份|这几|上述|本周|这批|我|请|根据|帮我)/.test(
       s,
     )
@@ -145,13 +190,14 @@ export async function findFiles(api: WorkspaceAPI, q: string, signal: AbortSigna
 export async function offline(api: WorkspaceAPI, q: string, c: Context): Promise<Reply> {
   q = q.trim()
   c.signal.throwIfAborted()
-  if (/撤销|撤回|还原上次/.test(q)) {
+  const command = commandText(q)
+  if (/撤销|撤回|还原上次/.test(command)) {
     const task = (await api.tasks()).find(
       (t) => t.status === 'done' && (!q.includes('归档') || t.proposal.category === 'archive'),
     )
     return { text: task ? '找到可撤销的任务，请核对具体改动并确认。' : '没有找到可撤销的任务。', task }
   }
-  if (/任务|进度|历史记录/.test(q) && !/移到|归档|索引/.test(q)) {
+  if (/任务|进度|历史记录/.test(command) && !/移到|归档|索引/.test(command)) {
     const tasks = await api.tasks()
     return {
       text: tasks.length
@@ -197,20 +243,21 @@ export async function offline(api: WorkspaceAPI, q: string, c: Context): Promise
       q = prior.request
     }
   }
-  const index = /索引|目录清单|链接清单|汇总/.test(q)
-  const move =
-    answer !== undefined ||
-    /归档|移动|挪到|移到|移入|放进|转移到|放到|整理到|整理至|移至|放入|转到|搬到|归入|收进|转入|分类/.test(
-      q,
-    )
-  if (move || index || /整理/.test(q)) {
-    const dest = answer ?? destination(q)
+  const request = answer === undefined ? command : commandText(q)
+  const actions = noteActions(q)
+  if (actions.conflict)
+    return { text: '同一操作既被要求又被排除，未生成改动。请说明只移动、只生成索引，还是两项都做。' }
+  if (actions.onlyNegative) return { text: '已排除指定操作，未生成改动。' }
+  const index = actions.index
+  const move = actions.move || (answer !== undefined && !actions.forbidMove)
+  if (move || index || /整理/.test(request)) {
+    const dest = actions.forbidMove ? undefined : (answer ?? destination(q))
     if (dest === undefined && (move || !index))
       return {
         text: '要把笔记放到哪个目录？可直接回复「学习/计算机网络」，也可以输入新的任务。',
         askFolder: { request: q, folder: c.folder, selected: [...c.selected] },
       }
-    if (!c.selected.length && /所选|选中|勾选|选定的/.test(q))
+    if (!c.selected.length && /所选|选中|勾选|选定的/.test(request))
       return { text: '请先在文件中勾选要处理的笔记，再点「交给助手」。' }
     const source = sourceFolder(q, c.folder)
     const paths = c.selected.length

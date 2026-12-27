@@ -2,6 +2,10 @@
 
 中文桌面工作环境。在文件窗口选择资料，助手列出每一项改动。你可以修改预览、取消、确认写入，也可以从任务中心撤销已完成的操作。
 
+**[下载 Windows x64 免安装版](https://github.com/xuyuanbao666/Nexus-OS/releases/download/v0.1.0/Nexus-OS_0.1.0_win-x64_portable.zip)** · [v0.1.0 发布说明与 SHA-256 校验值](https://github.com/xuyuanbao666/Nexus-OS/releases/tag/v0.1.0)
+
+将 ZIP 解压到可写文件夹，双击 `Nexus OS.exe` 即可使用离线示例。需要 Microsoft Edge WebView2 运行时。此版本未签名，首次启动时 Windows 可能显示提示。
+
 ## 一分钟体验 · 无需密钥
 
 用 Node.js 24 和 pnpm 11，在仓库根目录运行以下命令。
@@ -48,6 +52,15 @@ pnpm dev
 - **代码工作台**　勾选三份笔记，生成字数统计模板或让已配置模型生成程序，单独点击「复制所选 3 份」，核对输入再运行。代码在独立 Worker 内的 QuickJS WebAssembly 中执行。运行时间上限 1 秒，堆上限 16 MiB，标准输出与错误各限 16 Ki 字符。保存 `.js` 文件需确认。
 - **应用中心**　检查权限后安装、启用「专注计时器」或「笔记字数统计」。禁用会同时关闭入口和工具调用。卸载保留工作区文档。
 
+### 只移动文件或只生成索引
+
+在示例工作区使用离线规则，分别发送下面的指令。每次查看预览后点「取消」，再试下一条。
+
+- “把收件箱里的三份网络笔记移到「学习/计算机网络」，不要生成索引。”预览只列出三次移动和跳过的购物清单。
+- “给收件箱里的三份网络笔记生成索引，不要移动文件。”预览只新建 `收件箱/复习索引.md`，原文留在收件箱。
+
+目录名含有动作词时可使用中文引号，例如 `「学习/索引」`。同一个操作既被要求又被排除时，助手会请你重新说明，不会签发改动计划。
+
 ## 安装与构建
 
 - 前端开发使用 Node.js `24.22.3`、pnpm `11.25.0`。缺少 pnpm 可执行 `npm install -g pnpm@11.25.0`。仓库固定了 `pnpm-lock.yaml` 和 `src-tauri/Cargo.lock`。
@@ -74,14 +87,21 @@ sudo apt install build-essential curl pkg-config file libssl-dev libdbus-1-dev \
 | `pnpm test:native` | Rust 协议与真实临时目录测试，不需要桌面图形服务 |
 | `pnpm build` | 类型检查并生成 `dist/`，可用 `pnpm exec vite preview` 本地查看 |
 | `pnpm desktop:build` | 为当前系统编译和打包，产物位于 `src-tauri/target/release/bundle/` |
+| `pnpm desktop:portable` | 在 Windows 上构建免安装版。将 `src-tauri/target/release/nexus-os.exe` 单独复制到可写目录运行，需 WebView2。如设置了 `CARGO_TARGET_DIR`，可在该目录下的 `release` 中找到程序 |
+
+免安装版把示例、任务数据库、设置和 WebView2 数据放在程序旁的 `data/` 中。更新前退出程序，替换可执行文件即可保留原有数据。分享时只复制程序，不要打包个人数据。系统凭据库仍由操作系统管理。常规安装版和开发版沿用原有数据目录。
 
 运行端到端测试前执行 `pnpm exec playwright install chromium`，也可用 `CHROMIUM_PATH` 指定可执行文件。Linux 会优先使用已有的 `/usr/bin/chromium`。本项目测试使用 Chromium 156。先运行 `pnpm build`，再在 Bash 中执行 `E2E_BUILD=1 pnpm test:e2e` 可改用本机 5175 端口验证构建产物及预览服务器的内容安全策略。桌面与浏览器开发服务器应在两个终端启动。
 
-### 0.1.0 交付和验证范围
+### Windows x64 免安装版验证
+
+修复中文指令解析后，38 项前端单元测试和 19 项 Windows 原生逻辑测试通过。25 项浏览器端到端测试在开发版和生产预览各通过一遍。Windows 原生窗口实测了只移动、只生成索引、取消、退出重启、打开三条原文链接和撤销。浏览器与原生文件引擎在归档前、取消后、执行后、撤销后的目录和文件内容一致。
+
+### 早期 0.1.0 构建与验收记录
 
 本轮验证了 **33 项前端单元测试、20 项 Rust 测试、1 项独立 Linux 凭据测试**。相同的 **23 项浏览器端到端测试**在开发版、生产预览各通过一遍。Linux 包内的原生窗口也完成了取消、确认、打开三条链接、退出重启和撤销。[逐项验收 T01–T12](docs/ACCEPTANCE.md) · [命令输出](docs/evidence/checks.txt) · [包的 SHA-256](docs/evidence/SHA256SUMS)
 
-有现成文件时可直接运行。交付工作区的 `artifacts/` 里有以下三个包。GitHub 仓库提供源码和验证记录，克隆后可自行构建。
+以下三个包来自早期构建，原校验表只适用于表中列出的文件。Windows 免安装 ZIP 的校验值请查看上方发布说明。
 
 | 文件 | 运行方式与验证范围 |
 | --- | --- |

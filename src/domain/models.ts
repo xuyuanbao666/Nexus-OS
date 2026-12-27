@@ -2,7 +2,7 @@ import { z } from 'zod'
 import type { WorkspaceAPI } from '../adapters/api'
 import { basename, byteLength, isNote, join, parent, validPath } from './files'
 import { buildIndex, extract } from './notes'
-import type { Reply } from './offline'
+import { noteActions, type Reply } from './offline'
 export const labels = { offline: '离线规则', local: '本地模型', cloud: '云端模型' }
 export type Mode = keyof typeof labels
 export type Service = { kind: 'local' | 'cloud'; endpoint: string; model: string; timeout: number }
@@ -96,6 +96,7 @@ export async function interpret(
   raw: string,
   allowed: string[],
   limit: number,
+  question = '',
 ): Promise<Reply> {
   let data: unknown
   try {
@@ -109,6 +110,9 @@ export async function interpret(
   const { goal, actions } = result.data
   const move = actions.find((a) => a.tool === 'files.move')?.args
   const index = actions.find((a) => a.tool === 'notes.createIndex')?.args
+  const constraints = noteActions(question)
+  if (constraints.conflict || (move && constraints.forbidMove) || (index && constraints.forbidIndex))
+    throw Error('模型建议与指定的操作范围冲突，未生成改动。请重新说明需要执行的操作。')
   if (actions.length !== Number(!!move) + Number(!!index) || (move && actions[0].tool !== 'files.move'))
     throw Error('计划步骤重复或顺序不正确')
   const selected = move?.sources ?? index!.inputs

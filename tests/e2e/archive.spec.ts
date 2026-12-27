@@ -244,6 +244,61 @@ test('T06 预览后占用目标，改名重算并保留已有索引', async ({ p
   )
 })
 
+test('T04 只移动时不创建索引，给收件箱生成索引时保留原文件', async ({ page: p }) => {
+  await start(p)
+  const original = await manifest(p)
+  const files = (rows: typeof original) => rows.filter((f) => f.digest !== 'dir')
+  const send = async (q: string) => {
+    const before = await manifest(p)
+    await p.getByLabel('助手输入').fill(q)
+    await button(p, '发送').click()
+    await expect(dialog(p)).toBeVisible()
+    expect(await manifest(p)).toEqual(before)
+  }
+  await send('把收件箱里的三份网络笔记移到「学习/计算机网络」，不要生成索引。')
+  await expect(dialog(p)).toContainText('移动 3 份文件')
+  await expect(dialog(p)).not.toContainText('复习索引.md')
+  await button(p, '确认执行').click()
+  await expect(button(p, '撤销本次归档')).toBeVisible()
+  const archived = files(await manifest(p))
+  expect(archived.map((f) => f.path).sort()).toEqual(
+    ['DHCP.md', 'DNS.md', 'TCP.md']
+      .map((name) => '学习/计算机网络/' + name)
+      .concat('收件箱/购物清单.txt'),
+  )
+  await button(p, '撤销本次归档').click()
+  await button(p, '确认撤销').click()
+  await expect(button(p, 'DNS.md')).toBeVisible()
+  expect(files(await manifest(p))).toEqual(files(original))
+
+  await send('给收件箱里的三份网络笔记生成索引，不要移动文件。')
+  await expect(dialog(p)).toContainText('新建 1 份索引')
+  await expect(dialog(p)).toContainText('收件箱/复习索引.md')
+  await expect(dialog(p).locator('.counts')).not.toContainText('移动')
+  await button(p, '确认执行').click()
+  await expect(p.locator('.article')).toContainText('DNS 域名解析')
+  await p.reload()
+  await expect(button(p, '撤销本次操作')).toBeVisible()
+  const indexed = files(await manifest(p))
+  expect(indexed.filter((f) => f.path !== '收件箱/复习索引.md')).toEqual(files(original))
+  expect(indexed).toHaveLength(5)
+  await button(p, '撤销本次操作').click()
+  await button(p, '确认撤销').click()
+  await expect(button(p, '撤销本次操作')).toBeHidden()
+  expect(files(await manifest(p))).toEqual(files(original))
+})
+
+test('T04 对互相冲突的指令先澄清，不发出文件操作', async ({ page: p }) => {
+  await start(p)
+  const before = await manifest(p)
+  await p.getByLabel('助手输入').fill('把收件箱里的三份网络笔记移到「学习」，不要移动文件。')
+  await button(p, '发送').click()
+  await expect(p.locator('.conversation')).toContainText('未生成改动')
+  await expect(dialog(p)).toBeHidden()
+  await expect(button(p, '查看预览')).toHaveCount(0)
+  expect(await manifest(p)).toEqual(before)
+})
+
 test('T04 助手追问目录，在原会话续答生成计划，新会话不沿用', async ({ page: p }) => {
   await start(p)
   const before = await manifest(p)

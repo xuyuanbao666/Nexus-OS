@@ -160,6 +160,7 @@ export async function online(
           text,
           files.map((f) => f.path),
           maxBytes(),
+          q,
         )
       : { text }
   return { ...response, disclosure }
