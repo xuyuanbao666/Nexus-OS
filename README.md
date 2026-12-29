@@ -27,7 +27,9 @@ pnpm dev
 
 ### 复现并录制「撤销冲突」
 
-在 [演示工作流](https://github.com/xuyuanbao666/Nexus-OS/actions/workflows/archive-demo.yml) 的成功运行里下载 `nexus-archive-conflict`，解压后播放 WebM。录像只使用浏览器的示例资料。它依次展示改动预览、生成索引、手动保存、再次确认撤销和冲突提示。测试逐项比较撤销前后的路径、修改时间和正文摘要，检查冲突发生时有没有误删文件。
+![示例工作区中归档后修改索引，确认撤销时显示冲突并保留修改](docs/screenshots/archive-conflict.gif)
+
+[本段录制与自动核对结果](https://github.com/xuyuanbao666/Nexus-OS/actions/runs/52450044854) · 在 [演示工作流](https://github.com/xuyuanbao666/Nexus-OS/actions/workflows/archive-demo.yml) 的成功运行里下载 `nexus-archive-conflict`，解压后播放 WebM。录像只使用浏览器的示例资料。它依次展示改动预览、生成索引、手动保存、再次确认撤销和冲突提示。测试逐项比较撤销前后的路径、修改时间和正文摘要，检查冲突发生时有没有误删文件。
 
 本地重新录制可在安装依赖后运行以下命令。
 
