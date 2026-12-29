@@ -19,8 +19,9 @@ jobs:
       - name: Start a temporary loopback-only Ollama server
         run: |
           docker run --detach --name nexus-model --publish 127.0.0.1:11434:11434 ollama/ollama:0.6.8
-          curl --retry 12 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:11434/api/version
-          docker exec nexus-model ollama pull "$NEXUS_OLLAMA_MODEL" > /dev/null 2>&1 || {
+          curl --retry 12 --retry-all-errors --retry-delay 2 -fsS http://127.0.0.1:11434/api/version
+          docker exec nexus-model ollama pull "$NEXUS_OLLAMA_MODEL" > "$RUNNER_TEMP/pull.log" 2>&1 || {
+            tail -c 420 "$RUNNER_TEMP/pull.log"
             echo "Model download did not complete"
             exit 1
           }
