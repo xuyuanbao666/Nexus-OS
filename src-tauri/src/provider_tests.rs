@@ -267,3 +267,29 @@ async fn t09_explicit_single_round_context_has_fixed_roles_and_size() -> Result<
     assert!(invalid.body("test", Kind::Local).is_err());
     Ok(())
 }
+
+// Explicit opt-in only. No workspace metadata, previous turns or cloud credentials.
+#[tokio::test]
+#[ignore = "requires a running local Ollama with the specified model"]
+async fn live_ollama_stream() -> Result<()> {
+    let model = std::env::var("NEXUS_OLLAMA_MODEL")?;
+    let provider = Provider::new(Service {
+        kind: Kind::Local,
+        endpoint: "http://127.0.0.1:11434".into(),
+        model: model.clone(),
+        timeout: 120,
+    }, None)?;
+    assert!(provider.models().await?.contains(&model), "model not installed");
+    let mut prompt = question();
+    prompt.question = "请只回复数字 42。".into();
+    let mut output = String::new();
+    let mut chunks = 0;
+    provider.stream(prompt, CancellationToken::new(), |piece| {
+        chunks += 1;
+        output.push_str(&piece);
+        Ok(())
+    }).await?;
+    assert!(!output.trim().is_empty(), "empty streamed answer");
+    println!("local model returned {chunks} chunks, {} characters", output.chars().count());
+    Ok(())
+}

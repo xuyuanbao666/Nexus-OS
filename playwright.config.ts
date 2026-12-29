@@ -14,6 +14,7 @@ export default defineConfig({
     locale: 'zh-CN',
     launchOptions: { executablePath },
     trace: 'retain-on-failure',
+    video: process.env.NEXUS_DEMO === '1' ? { mode: 'on', size: { width: 1440, height: 900 } } : 'off',
   },
   webServer: {
     command: production

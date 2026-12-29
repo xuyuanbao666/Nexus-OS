@@ -25,6 +25,17 @@ pnpm dev
 3. 再发一次，保留三篇并点「确认执行」。笔记会打开 `学习/计算机网络/复习索引.md`。点击三个标题可逐篇查看原文。
 4. 刷新或重启，点「撤销本次归档」并确认。三份笔记回到收件箱，未修改的索引被移除，购物清单一直保留。试着先编辑并保存索引，再撤销，应用会列出冲突并保留文件。
 
+### 复现并录制「撤销冲突」
+
+在 [演示工作流](https://github.com/xuyuanbao666/Nexus-OS/actions/workflows/archive-demo.yml) 的成功运行里下载 `nexus-archive-conflict`，解压后播放 WebM。录像只使用浏览器的示例资料。它依次展示改动预览、生成索引、手动保存、再次确认撤销和冲突提示。测试逐项比较撤销前后的路径、修改时间和正文摘要，检查冲突发生时有没有误删文件。
+
+本地重新录制可在安装依赖后运行以下命令。
+
+```sh
+pnpm exec playwright install chromium
+NEXUS_DEMO=1 pnpm exec playwright test tests/e2e/archive.spec.ts --grep '修改索引后拒绝撤销' --workers=1
+```
+
 [验收记录与安装包说明](docs/ACCEPTANCE.md) · [架构与扩展](docs/ARCHITECTURE.md) · [开发进度](docs/PROGRESS.md)
 
 ![Nexus OS 浏览器预览，左侧文件窗口与右侧助手](docs/screenshots/browser-desktop.png)
@@ -145,3 +156,13 @@ pnpm desktop:build --target x86_64-pc-windows-gnu --bundles nsis
 - **文件未显示或读入失败**　拒绝越界路径、软链接、目录联接和特殊文件。原生端也会拒绝读写具有多个硬链接的文件。文本默认上限 512 KiB，可在设置中调至 2 MiB。单个目录最多列出 2,000 项，单次计划最多 50 项变更。桌面移动单个文件上限 16 MiB，移动目录会核对所有下级条目，限 2,000 项和合计 32 MiB。
 
 [验收记录](docs/ACCEPTANCE.md) · [架构与扩展](docs/ARCHITECTURE.md) · [开发与验证进度](docs/PROGRESS.md) · [运行截图](docs/screenshots)
+
+## 本机模型联调
+
+默认测试使用协议样本。安装并运行 Ollama 后，从 `ollama list` 选一个已有模型的完整名称（含标签），在本机显式指定它。下面的测试连接回环地址，核对模型列表并接收一段真实流式响应。仅发送固定短问题，无文件、无历史消息。测试仅验证连通性和非空输出。
+
+```sh
+NEXUS_OLLAMA_MODEL='替换为已安装的名称和标签' cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --locked live_ollama_stream -- --ignored --nocapture
+```
+
+记录时请注明操作系统、Ollama 版本、模型名称、分片数和是否通过。普通 CI 会跳过此项，协议测试的结果不能作为真实模型的联调记录。
