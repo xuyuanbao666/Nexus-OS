@@ -141,7 +141,7 @@ pnpm desktop:build --target x86_64-pc-windows-gnu --bundles nsis
 | 本地 Ollama | 先自行启动并准备模型，填写如 `http://127.0.0.1:11434` 的回环地址。使用 `GET /api/tags` 和 `POST /api/chat`，按行读取 NDJSON |
 | OpenAI 兼容服务 | 填写包含版本的 HTTPS 根地址，例如 `https://api.openai.com/v1`。使用 `GET /models`、`POST /chat/completions`，读取 SSE。结构化计划需要服务支持 JSON 对象输出 |
 
-接口参考 [Ollama API](https://github.com/ollama/ollama/blob/main/docs/api.md)、[OpenAI 兼容聊天接口](https://github.com/openai/openai-python/blob/main/src/openai/resources/chat/completions/completions.py) 和 [模型列表](https://github.com/openai/openai-python/blob/main/src/openai/resources/models.py)。仓库用本地测试服务器验证协议。真实模型需用户按需配置。在隔离演示环境中可运行 `python3 tests/fixtures/ollama.py`，把桌面端 Ollama 地址设为 `http://127.0.0.1:11435`，测试连接并应用 `nexus-protocol-fixture`。该服务只用于协议验证，可测试流式问答、用「」括起的归档路径及字数程序返回。
+接口参考 [Ollama API](https://github.com/ollama/ollama/blob/main/docs/api.md)、[OpenAI 兼容聊天接口](https://github.com/openai/openai-python/blob/main/src/openai/resources/chat/completions/completions.py) 和 [模型列表](https://github.com/openai/openai-python/blob/main/src/openai/resources/models.py)。仓库用本地测试服务器验证协议。[真实模型联调记录](#本机模型联调) 使用运行器内的临时 Ollama 服务。在隔离演示环境中可运行 `python3 tests/fixtures/ollama.py`，把桌面端 Ollama 地址设为 `http://127.0.0.1:11435`，测试连接并应用 `nexus-protocol-fixture`。该服务只用于协议验证，可测试流式问答、用「」括起的归档路径及字数程序返回。
 
 - 服务只在用户发起连接测试或请求时访问。顶栏显示该服务和模型在本次运行中的最近一次请求结果，不会在后台自动探测。选择文件后，每次均可选仅提问、提供名称与相对路径，或提供正文或选区。若使用模型规划移动，须允许提供所选路径。文件发送与写入分别确认。不会自动切换到云端。普通问答可手动选择「本次引用上轮问答」，仅限同一会话、服务和模型最近一轮不带附件的短问答，最多 8 KiB。发送前再次展示引用全文，「仅发送问题」同时排除上轮问答和所选文件。
 - 密钥只在桌面设置的专用输入框填写。默认在当前进程内保留，可选系统凭据库，无法保存时回退到进程内存。不要把密钥放入地址、问题、配置或工作区。
@@ -160,6 +160,14 @@ pnpm desktop:build --target x86_64-pc-windows-gnu --bundles nsis
 [验收记录](docs/ACCEPTANCE.md) · [架构与扩展](docs/ARCHITECTURE.md) · [开发与验证进度](docs/PROGRESS.md) · [运行截图](docs/screenshots)
 
 ## 本机模型联调
+
+[2026-12-29 真实模型运行记录](https://github.com/xuyuanbao666/Nexus-OS/actions/runs/52450933705/job/162256590304)
+
+| 环境 | 模型与接入方式 | 结果 |
+| --- | --- | --- |
+| Ubuntu 24.04 · 临时容器 Ollama 0.6.8 | `qwen2.5:0.5b`，本机回环接口 | 发现指定模型，接收 2 个片段、共 2 个字符，Rust 测试通过 |
+
+本次用项目的 Rust 客户端访问真实推理服务，问题为固定短句。没有将示例文件或用户资料发给模型。验证范围为模型发现与流式响应，未评价回答质量或文件操作能力。
 
 默认测试使用协议样本。安装并运行 Ollama 后，从 `ollama list` 选一个已有模型的完整名称（含标签），在本机显式指定它。下面的测试连接回环地址，核对模型列表并接收一段真实流式响应。仅发送固定短问题，无文件、无历史消息。测试仅验证连通性和非空输出。
 
