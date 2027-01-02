@@ -1,10 +1,26 @@
-# Nexus OS
+<h1 align="center">Nexus OS</h1>
 
-中文桌面工作环境。在文件窗口选择资料，助手列出每一项改动。你可以修改预览、取消、确认写入，也可以从任务中心撤销已完成的操作。
+<p align="center">让助手先列出文件改动。核对要移动的笔记与新建的索引，再决定执行、取消或撤销。</p>
 
-**[下载 Windows x64 免安装版](https://github.com/xuyuanbao666/Nexus-OS/releases/download/v0.1.0/Nexus-OS_0.1.0_win-x64_portable.zip)** · [v0.1.0 发布说明与 SHA-256 校验值](https://github.com/xuyuanbao666/Nexus-OS/releases/tag/v0.1.0)
+<p align="center">
+  <a href="https://github.com/xuyuanbao666/Nexus-OS/releases/download/v0.1.0/Nexus-OS_0.1.0_win-x64_portable.zip">Windows x64 下载</a> &nbsp;·&nbsp; <a href="https://github.com/xuyuanbao666/Nexus-OS/releases/tag/v0.1.0">发布与校验</a> &nbsp;·&nbsp; <a href="docs/ARCHITECTURE.md">架构</a> &nbsp;·&nbsp; <a href="docs/ACCEPTANCE.md">验收记录</a> &nbsp;·&nbsp; <a href="README.en.md">English</a>
+</p>
 
-将 ZIP 解压到可写文件夹，双击 `Nexus OS.exe` 即可使用离线示例。需要 Microsoft Edge WebView2 运行时。此版本未签名，首次启动时 Windows 可能显示提示。
+<p align="center">
+  <a href="docs/screenshots/browser-preview.png"><img src="docs/screenshots/browser-desktop.png" width="100%" alt="Nexus OS 界面，左侧是工作区，右侧是助手。"></a>
+</p>
+
+## 先试一次可撤销的归档
+
+**Windows 10 / 11 x64** 用户可下载 [v0.1.0 免安装包](https://github.com/xuyuanbao666/Nexus-OS/releases/download/v0.1.0/Nexus-OS_0.1.0_win-x64_portable.zip)，对照 [发布页](https://github.com/xuyuanbao666/Nexus-OS/releases/tag/v0.1.0) 的校验文件。请将 ZIP 解压到可写文件夹，再双击 `Nexus OS.exe`。需要 WebView2，程序未签名。首次体验建议使用自带示例，不必授权自己的资料目录。
+
+| 目标 | 选择 | 能访问什么 |
+| --- | --- | --- |
+| 快速了解操作流程 | 浏览器示例 | 当前站点 IndexedDB 内的沙盒文件 |
+| 整理本机目录 | Tauri 桌面版 | 示例工作区和经你授权的目录 |
+| 使用模型辅助 | 桌面设置 | 离线规则、Ollama 或自行配置的兼容服务 |
+
+[查看改动预览](docs/screenshots/browser-preview.png) · [查看索引](docs/screenshots/browser-index.png) · [查看撤销结果](docs/screenshots/browser-undone.png) · [亮色 1280 × 720](docs/screenshots/browser-light-1280.png) · [手机 390 × 844](docs/screenshots/browser-mobile.png) · [查看原生 Linux 窗口](docs/screenshots/native-linux-desktop.png)
 
 ## 一分钟体验 · 无需密钥
 
@@ -38,12 +54,6 @@ pnpm exec playwright install chromium
 NEXUS_DEMO=1 pnpm exec playwright test tests/e2e/archive.spec.ts --grep '修改索引后拒绝撤销' --workers=1
 ```
 
-[验收记录与安装包说明](docs/ACCEPTANCE.md) · [架构与扩展](docs/ARCHITECTURE.md) · [开发进度](docs/PROGRESS.md)
-
-![Nexus OS 浏览器预览，左侧文件窗口与右侧助手](docs/screenshots/browser-desktop.png)
-
-[查看改动预览](docs/screenshots/browser-preview.png) · [查看索引](docs/screenshots/browser-index.png) · [查看撤销结果](docs/screenshots/browser-undone.png) · [亮色 1280 × 720](docs/screenshots/browser-light-1280.png) · [手机 390 × 844](docs/screenshots/browser-mobile.png) · [查看原生 Linux 窗口](docs/screenshots/native-linux-desktop.png)
-
 ## 如何使用
 
 | 入口 | 可做的事 |
@@ -73,6 +83,23 @@ NEXUS_DEMO=1 pnpm exec playwright test tests/e2e/archive.spec.ts --grep '修改�
 - “给收件箱里的三份网络笔记生成索引，不要移动文件。”预览只新建 `收件箱/复习索引.md`，原文留在收件箱。
 
 目录名含有动作词时可使用中文引号，例如 `「学习/索引」`。同一个操作既被要求又被排除时，助手会请你重新说明，不会签发改动计划。
+
+## 模型与隐私
+
+初始模式为**离线规则**。它根据用户问题、选择、路径和实际正文解析任务，不要求网络。浏览器不提供密钥输入或宿主目录访问。桌面版在设置中选择一种提供方，先测试连接，选择或填写模型名，再应用为默认模型。参见[无密钥配置示例](docs/model-config.example.json)，这些字段通过设置界面填写。
+
+| 提供方 | 连接与协议 |
+| --- | --- |
+| 本地 Ollama | 先自行启动并准备模型，填写如 `http://127.0.0.1:11434` 的回环地址。使用 `GET /api/tags` 和 `POST /api/chat`，按行读取 NDJSON |
+| OpenAI 兼容服务 | 填写包含版本的 HTTPS 根地址，例如 `https://api.openai.com/v1`。使用 `GET /models`、`POST /chat/completions`，读取 SSE。结构化计划需要服务支持 JSON 对象输出 |
+
+接口参考 [Ollama API](https://github.com/ollama/ollama/blob/main/docs/api.md)、[OpenAI 兼容聊天接口](https://github.com/openai/openai-python/blob/main/src/openai/resources/chat/completions/completions.py) 和 [模型列表](https://github.com/openai/openai-python/blob/main/src/openai/resources/models.py)。仓库用本地测试服务器验证协议。[真实模型联调记录](#本机模型联调) 使用运行器内的临时 Ollama 服务。在隔离演示环境中可运行 `python3 tests/fixtures/ollama.py`，把桌面端 Ollama 地址设为 `http://127.0.0.1:11435`，测试连接并应用 `nexus-protocol-fixture`。该服务只用于协议验证，可测试流式问答、用「」括起的归档路径及字数程序返回。
+
+- 服务只在用户发起连接测试或请求时访问。顶栏显示该服务和模型在本次运行中的最近一次请求结果，不会在后台自动探测。选择文件后，每次均可选仅提问、提供名称与相对路径，或提供正文或选区。若使用模型规划移动，须允许提供所选路径。文件发送与写入分别确认。不会自动切换到云端。普通问答可手动选择「本次引用上轮问答」，仅限同一会话、服务和模型最近一轮不带附件的短问答，最多 8 KiB。发送前再次展示引用全文，「仅发送问题」同时排除上轮问答和所选文件。
+- 密钥只在桌面设置的专用输入框填写。默认在当前进程内保留，可选系统凭据库，无法保存时回退到进程内存。不要把密钥放入地址、问题、配置或工作区。
+- **验证凭据存储**　Linux 安装桌面开发依赖和 `dbus-run-session`、`gdbus`、`gnome-keyring-daemon` 后，可运行 `cargo test --manifest-path src-tauri/Cargo.toml --locked --test secret_service -- --ignored`。这项可选测试在临时 HOME 和独立 D-Bus 中创建测试凭据，验证端点与工作区隔离、重新读取、删除、仅进程存储和无服务时回退，不连接模型。
+- 桌面示例位于应用数据目录 `studio.nexus.desktop` 内。外部工作区须在设置中显式授权，撤回授权会清除该工作区的本地记录并保留原目录。先保存或放弃当前工作区的未保存文档，再撤回。浏览器数据按站点隔离，清理站点存储会删除沙盒。桌面和浏览器只在首次初始化时写入样例。
+- 会话、草稿和操作记录在本地持久化，可能包含你输入或生成的内容。请仅授权可信且必要的工作目录，重要文件另做备份。
 
 ## 安装与构建
 
@@ -110,9 +137,10 @@ sudo apt install build-essential curl pkg-config file libssl-dev libdbus-1-dev \
 
 修复中文指令解析后，38 项前端单元测试和 19 项 Windows 原生逻辑测试通过。25 项浏览器端到端测试在开发版和生产预览各通过一遍。Windows 原生窗口实测了只移动、只生成索引、取消、退出重启、打开三条原文链接和撤销。浏览器与原生文件引擎在归档前、取消后、执行后、撤销后的目录和文件内容一致。
 
-### 早期 0.1.0 构建与验收记录
+<details>
+<summary>早期 0.1.0 构建、历史校验文件和交叉构建命令</summary>
 
-本轮验证了 **33 项前端单元测试、20 项 Rust 测试、1 项独立 Linux 凭据测试**。相同的 **23 项浏览器端到端测试**在开发版、生产预览各通过一遍。Linux 包内的原生窗口也完成了取消、确认、打开三条链接、退出重启和撤销。[逐项验收 T01–T12](docs/ACCEPTANCE.md) · [命令输出](docs/evidence/checks.txt) · [包的 SHA-256](docs/evidence/SHA256SUMS)
+早期构建验证了 **33 项前端单元测试、20 项 Rust 测试、1 项独立 Linux 凭据测试**。相同的 **23 项浏览器端到端测试**在开发版、生产预览各通过一遍。Linux 包内的原生窗口也完成了取消、确认、打开三条链接、退出重启和撤销。[逐项验收 T01–T12](docs/ACCEPTANCE.md) · [命令输出](docs/evidence/checks.txt) · [包的 SHA-256](docs/evidence/SHA256SUMS)
 
 以下三个包来自早期构建，原校验表只适用于表中列出的文件。Windows 免安装 ZIP 的校验值请查看上方发布说明。
 
@@ -132,22 +160,7 @@ pnpm desktop:build --target x86_64-pc-windows-gnu --bundles nsis
 
 产物在 `src-tauri/target/x86_64-pc-windows-gnu/release/bundle/nsis/`。正式发布优先在 Windows 使用 MSVC 和自己的签名证书。仓库不包含证书、模型密钥或云端部署。
 
-## 模型与隐私
-
-初始模式为**离线规则**。它根据用户问题、选择、路径和实际正文解析任务，不要求网络。浏览器不提供密钥输入或宿主目录访问。桌面版在设置中选择一种提供方，先测试连接，选择或填写模型名，再应用为默认模型。参见[无密钥配置示例](docs/model-config.example.json)，这些字段通过设置界面填写。
-
-| 提供方 | 连接与协议 |
-| --- | --- |
-| 本地 Ollama | 先自行启动并准备模型，填写如 `http://127.0.0.1:11434` 的回环地址。使用 `GET /api/tags` 和 `POST /api/chat`，按行读取 NDJSON |
-| OpenAI 兼容服务 | 填写包含版本的 HTTPS 根地址，例如 `https://api.openai.com/v1`。使用 `GET /models`、`POST /chat/completions`，读取 SSE。结构化计划需要服务支持 JSON 对象输出 |
-
-接口参考 [Ollama API](https://github.com/ollama/ollama/blob/main/docs/api.md)、[OpenAI 兼容聊天接口](https://github.com/openai/openai-python/blob/main/src/openai/resources/chat/completions/completions.py) 和 [模型列表](https://github.com/openai/openai-python/blob/main/src/openai/resources/models.py)。仓库用本地测试服务器验证协议。[真实模型联调记录](#本机模型联调) 使用运行器内的临时 Ollama 服务。在隔离演示环境中可运行 `python3 tests/fixtures/ollama.py`，把桌面端 Ollama 地址设为 `http://127.0.0.1:11435`，测试连接并应用 `nexus-protocol-fixture`。该服务只用于协议验证，可测试流式问答、用「」括起的归档路径及字数程序返回。
-
-- 服务只在用户发起连接测试或请求时访问。顶栏显示该服务和模型在本次运行中的最近一次请求结果，不会在后台自动探测。选择文件后，每次均可选仅提问、提供名称与相对路径，或提供正文或选区。若使用模型规划移动，须允许提供所选路径。文件发送与写入分别确认。不会自动切换到云端。普通问答可手动选择「本次引用上轮问答」，仅限同一会话、服务和模型最近一轮不带附件的短问答，最多 8 KiB。发送前再次展示引用全文，「仅发送问题」同时排除上轮问答和所选文件。
-- 密钥只在桌面设置的专用输入框填写。默认在当前进程内保留，可选系统凭据库，无法保存时回退到进程内存。不要把密钥放入地址、问题、配置或工作区。
-- **验证凭据存储**　Linux 安装桌面开发依赖和 `dbus-run-session`、`gdbus`、`gnome-keyring-daemon` 后，可运行 `cargo test --manifest-path src-tauri/Cargo.toml --locked --test secret_service -- --ignored`。这项可选测试在临时 HOME 和独立 D-Bus 中创建测试凭据，验证端点与工作区隔离、重新读取、删除、仅进程存储和无服务时回退，不连接模型。
-- 桌面示例位于应用数据目录 `studio.nexus.desktop` 内。外部工作区须在设置中显式授权，撤回授权会清除该工作区的本地记录并保留原目录。先保存或放弃当前工作区的未保存文档，再撤回。浏览器数据按站点隔离，清理站点存储会删除沙盒。桌面和浏览器只在首次初始化时写入样例。
-- 会话、草稿和操作记录在本地持久化，可能包含你输入或生成的内容。请仅授权可信且必要的工作目录，重要文件另做备份。
+</details>
 
 ## 常见问题
 
@@ -176,3 +189,7 @@ NEXUS_OLLAMA_MODEL='替换为已安装的名称和标签' cargo test --manifest-
 ```
 
 记录时请注明操作系统、Ollama 版本、模型名称、分片数和是否通过。普通 CI 会跳过此项，协议测试的结果不能作为真实模型的联调记录。
+
+## 项目资料
+
+[架构说明](docs/ARCHITECTURE.md) · [验收清单](docs/ACCEPTANCE.md) · [开发记录](docs/PROGRESS.md) · [演示截图](docs/screenshots/)
